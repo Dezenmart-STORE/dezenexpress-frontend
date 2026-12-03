@@ -1,29 +1,73 @@
 "use client";
 
 import { ReactNode, useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import Sidebar from "@/components/dashboard/Sidebar";
 import { SidebarProvider } from "@/components/dashboard/SidebarContext";
 import OnboardingModal from "@/components/dashboard/OnboardingModal";
 import BottomNav from "@/components/dashboard/BottomNav";
-import { getProvider } from "@/lib/api";
+import { getProvider, getToken, clearToken } from "@/lib/api";
 
 export default function DashboardGroupLayout({
   children,
 }: {
   children: ReactNode;
 }) {
+  const router = useRouter();
+  // null while we check the session, then true / false
+  const [authed, setAuthed] = useState<boolean | null>(null);
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [providerName, setProviderName] = useState<string | undefined>();
   const [providerImage, setProviderImage] = useState<string | undefined>();
 
   useEffect(() => {
-    const provider = getProvider();
-    if (!provider || !provider.walletAddress || !provider.phone) {
-      setProviderName(provider?.name);
-      setProviderImage(provider?.profileImage);
-      setShowOnboarding(true);
-    }
-  }, []);
+    const check = () => {
+      if (!getToken()) {
+        // Signed out, or the Back button brought back a cached dashboard page.
+        // Never show dashboard screens or the onboarding modal in that state.
+        // clearToken() also removes a leftover cookie, so the route proxy
+        // can't bounce us straight back here.
+        clearToken();
+        setShowOnboarding(false);
+        setAuthed(false);
+        router.replace("/login");
+        return;
+      }
+      setAuthed(true);
+      // Onboarding is only for a SIGNED-IN provider who hasn't finished their details.
+      const provider = getProvider();
+      if (!provider || !provider.phone) {
+        setProviderName(provider?.name);
+        setProviderImage(provider?.profileImage);
+        setShowOnboarding(true);
+      }
+    };
+
+    check();
+
+    // The Back/Forward buttons can restore a page from the browser's cache
+    // without running our code again.
+    const onPageShow = (e: PageTransitionEvent) => {
+      if (e.persisted) check();
+    };
+    // Signing out in another tab.
+    const onStorage = () => check();
+
+    window.addEventListener("pageshow", onPageShow);
+    window.addEventListener("storage", onStorage);
+    return () => {
+      window.removeEventListener("pageshow", onPageShow);
+      window.removeEventListener("storage", onStorage);
+    };
+  }, [router]);
+
+  if (authed !== true) {
+    return (
+      <div className="min-h-screen bg-[#0f0f0f] flex items-center justify-center">
+        <div className="w-8 h-8 border-2 border-[#ff2d2d] border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
 
   return (
     <SidebarProvider>

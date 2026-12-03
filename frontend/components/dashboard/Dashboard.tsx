@@ -11,16 +11,12 @@ import {
   TruckIcon,
   AlertTriangleIcon,
   DollarIcon,
-  SearchIcon,
   ArrowRightIcon,
   RefreshIcon,
   StarIcon,
   UserIcon,
 } from "@/components/Icons";
 
-function formatNaira(n: number) {
-  return `₦${n.toLocaleString("en-NG")}`;
-}
 function formatDate(iso: string) {
   return new Date(iso).toLocaleDateString("en-GB", {
     day: "numeric",
@@ -188,58 +184,73 @@ export default function Dashboard() {
   const { toggle } = useSidebar();
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
-  const [usdToLocal, setUsdToLocal] = useState<{
-    rate: number;
-    symbol: string;
-    code: string;
-  } | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [displayCurrency, setDisplayCurrency] = useState<"NGN" | "USD">("NGN");
+  const [ngnToUsdRate, setNgnToUsdRate] = useState<number | null>(null);
+  const [rateLoading, setRateLoading] = useState(false);
   const provider = getProvider();
 
   const load = () => {
     setLoading(true);
+    setLoadError(null);
+
     ordersApi
       .getMyOrders({ limit: 100 })
       .then((res) => setOrders(res.data.orders ?? []))
-      .catch(() => {})
+      .catch((err: unknown) => {
+        setLoadError(
+          err instanceof Error ? err.message : "Failed to load orders.",
+        );
+      })
       .finally(() => setLoading(false));
   };
 
-  // Fetch exchange rate — USD to local currency based on provider's coverage area
+  // Load dashboard orders
   useEffect(() => {
     load();
-    const key = process.env.NEXT_PUBLIC_EXCHANGE_RATE_API_KEY;
-    if (!key) return;
-    // Detect country from coverage areas — default to NGN for Nigeria
-    const states = provider?.coverageAreas?.map((a: any) => a.state) ?? [];
-    const isNigeria = states.length > 0; // All states are Nigerian for now
-    const targetCurrency = isNigeria ? "NGN" : "USD";
-    const symbol = isNigeria ? "₦" : "$";
-
-    if (targetCurrency === "USD") {
-      setUsdToLocal({ rate: 1, symbol: "$", code: "USD" });
-      return;
-    }
-
-    fetch(
-      `https://v6.exchangerate-api.com/v6/${key}/pair/USD/${targetCurrency}`,
-    )
-      .then((r) => r.json())
-      .then((d) => {
-        if (d.conversion_rate) {
-          setUsdToLocal({
-            rate: d.conversion_rate,
-            symbol,
-            code: targetCurrency,
-          });
-        }
-      })
-      .catch(() => {});
   }, []);
 
-  function formatRevenue(usd: number): string {
-    if (!usdToLocal) return `$${usd.toFixed(2)}`;
-    const local = usd * usdToLocal.rate;
-    return `$${usd.toFixed(2)} (${usdToLocal.symbol}${local.toLocaleString("en-NG", { maximumFractionDigits: 0 })})`;
+  // Fetch NGN to USD exchange rate
+  useEffect(() => {
+    const key = process.env.NEXT_PUBLIC_EXCHANGE_RATE_API_KEY;
+
+    if (!key) return;
+
+    setRateLoading(true);
+
+    fetch(`https://v6.exchangerate-api.com/v6/${key}/pair/NGN/USD`)
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error("Failed to fetch exchange rate");
+        }
+        return response.json();
+      })
+      .then((data) => {
+        if (typeof data.conversion_rate === "number") {
+          setNgnToUsdRate(data.conversion_rate);
+        }
+      })
+      .catch(() => {
+        setNgnToUsdRate(null);
+      })
+      .finally(() => {
+        setRateLoading(false);
+      });
+  }, []);
+
+  // Format amounts using the selected display currency
+  function formatAmount(amount: number): string {
+    const value =
+      displayCurrency === "USD" && ngnToUsdRate !== null
+        ? amount * ngnToUsdRate
+        : amount;
+
+    return new Intl.NumberFormat("en-NG", {
+      style: "currency",
+      currency: displayCurrency,
+      minimumFractionDigits: displayCurrency === "USD" ? 2 : 0,
+      maximumFractionDigits: displayCurrency === "USD" ? 2 : 0,
+    }).format(value);
   }
 
   // ── Stats derived from real order data ──
@@ -264,7 +275,7 @@ export default function Dashboard() {
     rejected: orders.filter((o) => o.logisticsStatus === "rejected").length,
     revenue: orders
       .filter(isDelivered)
-      .reduce((s, o) => s + ((o as any).deliveryFee ?? 0), 0),
+      .reduce((sum, order) => sum + Number((order as any).deliveryFee ?? 0), 0),
   };
 
   // ── Recent orders (last 5) ──
@@ -351,11 +362,7 @@ export default function Dashboard() {
     },
     {
       label: "Revenue (delivered)",
-      value: `$${stats.revenue.toFixed(2)}`,
-      sub:
-        usdToLocal && stats.revenue > 0
-          ? `≈ ${usdToLocal.symbol}${(stats.revenue * usdToLocal.rate).toLocaleString("en-NG", { maximumFractionDigits: 0 })}`
-          : undefined,
+      value: formatAmount(stats.revenue),
       Icon: DollarIcon,
       color: "text-[#ff2d2d]",
       bg: "bg-[#ff2d2d]/10",
@@ -393,6 +400,23 @@ export default function Dashboard() {
             </p>
           </div>
         </div>
+
+        <select
+          value={displayCurrency}
+          onChange={(e) => setDisplayCurrency(e.target.value as "NGN" | "USD")}
+          className="px-3 py-2 bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl text-[12px] text-[#e0e0e0] outline-none cursor-pointer"
+        >
+          <option value="NGN">NGN (₦)</option>
+          <option value="USD" disabled={ngnToUsdRate === null}>
+            USD ($)
+            {rateLoading
+              ? " — Loading..."
+              : ngnToUsdRate === null
+                ? " — Unavailable"
+                : ""}
+          </option>
+        </select>
+
         <button
           onClick={load}
           className="flex items-center gap-1.5 px-3 py-2 bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl text-[12px] text-[#aaa] hover:border-[#444] transition-all cursor-pointer"
@@ -404,7 +428,7 @@ export default function Dashboard() {
 
       <div className="flex-1 overflow-y-auto px-4 lg:px-7 py-4 lg:py-6 flex flex-col gap-4 lg:gap-5">
         {/* Incomplete profile warning */}
-        {provider && (!provider.walletAddress || !provider.phone) && (
+        {provider && !provider.phone && (
           <div className="flex items-center gap-3 px-4 py-3 bg-amber-500/10 border border-amber-500/30 rounded-xl">
             <AlertTriangleIcon size={18} color="#f59e0b" className="shrink-0" />
             <div className="flex-1 min-w-0">
@@ -412,10 +436,7 @@ export default function Dashboard() {
                 Complete your profile
               </p>
               <p className="text-[11px] text-amber-400/70">
-                Add your {!provider.phone && "phone"}
-                {!provider.phone && !provider.walletAddress && " & "}
-                {!provider.walletAddress && "wallet address"} to start receiving
-                deliveries
+                Add your phone number to complete your provider profile.
               </p>
             </div>
             <a
@@ -644,7 +665,7 @@ export default function Dashboard() {
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       <span className="text-[13px] font-semibold text-[#e0e0e0]">
-                        {formatNaira(order.amount)}
+                        {formatAmount(Number(order.amount ?? 0))}{" "}
                       </span>
                       <span
                         className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${logisticsBadge[ls] ?? "bg-[#222] text-[#666]"}`}

@@ -52,6 +52,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 }
 
 // ─── Types ────────────────────────────────────────────────────────────────────
+
 export interface Provider {
   _id: string;
   userId: string;
@@ -59,6 +60,13 @@ export interface Provider {
   email: string;
   phone: string;
   walletAddress: string;
+
+  // Bank and payout details
+  bankName?: string;
+  bankCode?: string;
+  bankAccountNumber?: string; // API may return a masked number
+  bankAccountName?: string;
+
   coverageAreas: CoverageArea[];
   rating: number;
   totalDeliveries: number;
@@ -121,8 +129,17 @@ export interface AvailableProvider {
 export interface OnboardingPayload {
   name: string;
   phone: string;
-  walletAddress: string;
+  walletAddress: string | null;
+  bankName: string;
+  bankCode: string;
+  bankAccountNumber: string;
+  bankAccountName: string;
   coverageAreas: CoverageArea[];
+}
+
+export interface Bank {
+  code: string;
+  name: string;
 }
 
 // ─── Auth ─────────────────────────────────────────────────────────────────────
@@ -132,7 +149,7 @@ export const authApi = {
     email: string;
     phone: string;
     password: string;
-    walletAddress: string;
+    walletAddress: string | null;
     coverageAreas: CoverageArea[];
   }) =>
     request<{ status: string; token: string; data: { provider: Provider } }>(
@@ -170,9 +187,21 @@ export const onboardingApi = {
 export const profileApi = {
   get: () =>
     request<{ status: string; data: { provider: Provider } }>("/logistics/me"),
+
   update: (
     body: Partial<
-      Pick<Provider, "name" | "phone" | "coverageAreas" | "isActive">
+      Pick<
+        Provider,
+        | "name"
+        | "phone"
+        | "walletAddress"
+        | "bankName"
+        | "bankCode"
+        | "bankAccountNumber"
+        | "bankAccountName"
+        | "coverageAreas"
+        | "isActive"
+      >
     >,
   ) =>
     request<{ status: string; data: { provider: Provider } }>("/logistics/me", {
@@ -298,4 +327,21 @@ export const locationsApi = {
     request<{ status: string; results: number; data: { lgas: string[] } }>(
       `/logistics/locations/states/${encodeURIComponent(state)}/lgas`,
     ),
+};
+
+export const banksApi = {
+  list: () =>
+    request<{
+      status: string;
+      data: { banks: Bank[] };
+    }>("/vendors/banks"),
+
+  resolve: (bankCode: string, accountNumber: string) =>
+    request<{
+      status: string;
+      data: { accountName: string };
+    }>("/vendors/banks/resolve", {
+      method: "POST",
+      body: JSON.stringify({ bankCode, accountNumber }),
+    }),
 };

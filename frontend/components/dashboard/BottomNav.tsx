@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { useIsAdmin } from "@/lib/hooks/useIsAdmin";
+import { useLogout } from "@/lib/hooks/useAuth";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useUnreadCount } from "@/lib/hooks/useNotifications";
@@ -17,6 +19,7 @@ import {
   ChevronRightIcon,
   TruckIcon,
   MapPinIcon,
+  LogOutIcon,
 } from "@/components/Icons";
 
 /* ── More drawer ─────────────────────────────────────────────────────────── */
@@ -27,18 +30,20 @@ const moreItems = [
   { href: "/admin", label: "Admin", Icon: ShieldIcon },
   {
     href: "/express/customer/book-ride",
-    label: "Order a Ride",
+    label: "Book a Ride",
     Icon: TruckIcon,
   },
   {
     href: "/express/customer/book-delivery",
-    label: "Pick Up & Delivery",
+    label: "Delivery",
     Icon: MapPinIcon,
   },
 ];
 
 function MoreDrawer({ onClose }: { onClose: () => void }) {
   const pathname = usePathname();
+  const isAdmin = useIsAdmin() === true;
+  const logout = useLogout();
   return (
     <>
       {/* Backdrop */}
@@ -60,31 +65,49 @@ function MoreDrawer({ onClose }: { onClose: () => void }) {
           </button>
         </div>
         <div className="grid grid-cols-2 gap-2">
-          {moreItems.map(({ href, label, Icon }) => {
-            const active = pathname === href || pathname.startsWith(href + "/");
-            return (
-              <Link
-                key={href}
-                href={href}
-                onClick={onClose}
-                className={`flex items-center gap-3 px-4 py-3 rounded-xl no-underline transition-colors
+          {moreItems
+            .filter((it) => it.href !== "/admin" || isAdmin)
+            .map(({ href, label, Icon }) => {
+              const active =
+                pathname === href || pathname.startsWith(href + "/");
+              return (
+                <Link
+                  key={href}
+                  href={href}
+                  onClick={onClose}
+                  className={`flex items-center gap-3 px-4 py-3 rounded-xl no-underline transition-colors
                   ${
                     active
                       ? "bg-[#ff2d2d]/10 border border-[#ff2d2d]/30"
                       : "bg-[#111] border border-[#2a2a2a] hover:border-[#333]"
                   }`}
-              >
-                <Icon size={18} color={active ? "#ff2d2d" : "#666"} />
-                <span
-                  className={`text-[13px] font-medium ${active ? "text-[#ff2d2d]" : "text-[#aaa]"}`}
                 >
-                  {label}
-                </span>
-                <ChevronRightIcon size={14} color="#333" className="ml-auto" />
-              </Link>
-            );
-          })}
+                  <span className="shrink-0">
+                    <Icon size={18} color={active ? "#ff2d2d" : "#666"} />
+                  </span>
+                  <span
+                    className={`min-w-0 flex-1 truncate text-[13px] font-medium ${active ? "text-[#ff2d2d]" : "text-[#aaa]"}`}
+                  >
+                    {label}
+                  </span>
+                  <span className="shrink-0">
+                    <ChevronRightIcon size={14} color="#333" />
+                  </span>
+                </Link>
+              );
+            })}
         </div>
+
+        <button
+          onClick={() => {
+            onClose();
+            logout();
+          }}
+          className="mt-3 w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-transparent border border-red-500/30 text-red-400 text-[13px] font-semibold cursor-pointer hover:bg-red-500/10"
+        >
+          <LogOutIcon size={16} color="currentColor" />
+          Sign out
+        </button>
       </div>
     </>
   );

@@ -114,6 +114,7 @@ export default function WalletPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [balance, setBalance] = useState<string | null>(null);
   const [usdToNgn, setUsdToNgn] = useState(1600);
+  const toUsd = (amount: number) => (usdToNgn > 0 ? amount / usdToNgn : null);
   const [loading, setLoading] = useState(true);
   const [balLoading, setBalLoading] = useState(true);
   const [tab, setTab] = useState<"overview" | "history">("overview");
@@ -175,9 +176,9 @@ export default function WalletPage() {
   );
   const totalEarnings = pendingEarnings + releasedEarnings;
 
-  const pendingNgn = pendingEarnings * usdToNgn;
-  const releasedNgn = releasedEarnings * usdToNgn;
-  const totalNgn = totalEarnings * usdToNgn;
+  const pendingNgn = pendingEarnings;
+  const releasedNgn = releasedEarnings;
+  const totalNgn = totalEarnings;
 
   const earnedOrders = orders
     .filter((o) => {
@@ -377,8 +378,15 @@ export default function WalletPage() {
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <StatCard
             label="Total Earnings"
-            value={`$${totalEarnings.toFixed(2)}`}
-            sub={`≈ ₦${totalNgn.toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+            value={`₦${totalEarnings.toLocaleString("en-NG", {
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2,
+            })}`}
+            sub={
+              toUsd(totalEarnings) !== null
+                ? `≈ $${toUsd(totalEarnings)!.toFixed(2)}`
+                : "USD estimate unavailable"
+            }
             Icon={DollarIcon}
             color="text-[#ff2d2d]"
             bg="bg-[#ff2d2d]/10"
