@@ -11,6 +11,8 @@ import {
 } from "@/lib/express/api";
 import StatusTracker from "../shared/StatusTracker";
 import MapPlaceholder from "../shared/MapPlaceholder";
+import MapView from "../shared/MapView";
+import { toPoint } from "@/lib/express/geo";
 import BankTransferPayment from "./BankTransferPayment";
 import {
   MapPinIcon,
@@ -183,15 +185,29 @@ export default function TrackService() {
   const paymentStatus = selected?.paymentStatus ?? "";
   const isPaid = paymentStatus === "paid";
   const isActive = !!selected && !FINISHED.includes(status);
+
+  // const isRide = selected?.type === "ride";
+  // // Rides: the customer picked a rider who must confirm first; payment opens after that.
+  // const awaitingRider = !!selected && isRide && status === "pending";
+  // const needsPayment =
+  //   !!selected &&
+  //   !isPaid &&
+  //   (isRide ? status === "rider_accepted" : status === "pending");
+  // const declinedByRider =
+  //   !!selected && status === "cancelled" && selected.cancelledBy === "rider";
+  // const rider = selected?.assignedRider;
+  // const codeSent = status === "in_progress" || status === "arrived_at_dropoff";
+
   const isRide = selected?.type === "ride";
-  // Rides: the customer picked a rider who must confirm first; payment opens after that.
-  const awaitingRider = !!selected && isRide && status === "pending";
-  const needsPayment =
-    !!selected &&
-    !isPaid &&
-    (isRide ? status === "rider_accepted" : status === "pending");
+
+  // Both new rides and deliveries wait for the selected rider.
+  const awaitingRider = !!selected && status === "pending";
+
+  const needsPayment = !!selected && !isPaid && status === "rider_accepted";
+
   const declinedByRider =
     !!selected && status === "cancelled" && selected.cancelledBy === "rider";
+
   const rider = selected?.assignedRider;
   const codeSent = status === "in_progress" || status === "arrived_at_dropoff";
 
@@ -282,11 +298,19 @@ export default function TrackService() {
 
       {selected && (
         <>
-          <MapPlaceholder
-            pickup={selected.pickupAddress?.address}
-            destination={selected.dropoffAddress?.address}
-            height="h-44"
-          />
+          {(() => {
+            const from = toPoint(selected.pickupAddress);
+            const to = toPoint(selected.dropoffAddress);
+            return from && to ? (
+              <MapView pickup={from} dropoff={to} className="h-44" />
+            ) : (
+              <MapPlaceholder
+                pickup={selected.pickupAddress?.address}
+                destination={selected.dropoffAddress?.address}
+                height="h-44"
+              />
+            );
+          })()}
 
           {/* Status banner */}
           <div
@@ -322,7 +346,7 @@ export default function TrackService() {
             )}
           </div>
 
-          {/* Ride sent to a specific rider who hasn't answered yet */}
+          {/* Selected rider has not confirmed yet */}
           {awaitingRider && (
             <div className="flex items-start gap-2 px-3 py-2.5 bg-amber-500/10 border border-amber-500/20 rounded-xl">
               <AlertTriangleIcon
@@ -331,22 +355,26 @@ export default function TrackService() {
                 className="shrink-0 mt-0.5"
               />
               <p className="text-[12px] text-amber-400">
-                Waiting for {selected.assignedRider?.name ?? "your rider"} to
-                confirm your ride. You can pay as soon as they do. If they
-                decline, you can book a different rider.
+                Waiting for{" "}
+                {selected.assignedRider?.name ?? "your selected rider"} to
+                confirm your {isRide ? "ride" : "delivery"}. You can pay as soon
+                as they confirm. If they decline, you haven't been charged.
               </p>
             </div>
           )}
 
-          {/* The rider said no */}
           {declinedByRider && (
             <div className="flex items-center justify-between gap-3 px-3 py-2.5 bg-red-500/10 border border-red-500/20 rounded-xl">
               <p className="text-[12px] text-red-400">
-                {selected.assignedRider?.name ?? "The rider"} declined this
-                ride. You haven't been charged.
+                {selected.assignedRider?.name ?? "The rider"} declined this{" "}
+                {isRide ? "ride" : "delivery"}. You haven't been charged.
               </p>
               <Link
-                href="/express/customer/book-ride"
+                href={
+                  isRide
+                    ? "/express/customer/book-ride"
+                    : "/express/customer/book-delivery"
+                }
                 className="shrink-0 px-3 py-1.5 bg-[#ff2d2d] text-white rounded-lg text-[11px] font-semibold no-underline hover:opacity-90"
               >
                 Pick another rider
@@ -364,10 +392,9 @@ export default function TrackService() {
                   className="shrink-0 mt-0.5"
                 />
                 <p className="text-[12px] text-amber-400">
-                  {isRide
-                    ? "Your rider confirmed your ride. Pay now to lock it in."
-                    : "This booking hasn't been paid yet. A rider can only take it once it's paid."}{" "}
-                  Unpaid bookings are cancelled after 24 hours.
+                  Your rider confirmed your {isRide ? "ride" : "delivery"}. Pay
+                  now to lock it in. Unpaid bookings are cancelled after 24
+                  hours.
                 </p>
               </div>
               {showPay ? (
@@ -431,14 +458,7 @@ export default function TrackService() {
                 <div className="w-9 h-9 rounded-xl bg-amber-500/10 flex items-center justify-center shrink-0">
                   <TruckIcon size={16} color="#f59e0b" />
                 </div>
-                <div className="flex-1">
-                  <p className="text-[13px] font-medium text-[#e0e0e0]">
-                    Finding you a rider…
-                  </p>
-                  <p className="text-[11px] text-[#555]">
-                    Payment received. This page updates when a rider accepts.
-                  </p>
-                </div>
+
                 <div className="w-5 h-5 border-2 border-[#ff2d2d] border-t-transparent rounded-full animate-spin shrink-0" />
               </div>
             )
@@ -486,6 +506,11 @@ export default function TrackService() {
                 <p className="text-[13px] text-[#e0e0e0]">
                   {selected.pickupAddress?.address}
                 </p>
+                {selected.pickupAddress?.label && (
+                  <p className="text-[11px] text-[#777]">
+                    📍 {selected.pickupAddress.label}
+                  </p>
+                )}
               </div>
             </div>
             <div className="flex items-start gap-3 px-4 py-3">
@@ -501,6 +526,11 @@ export default function TrackService() {
                 <p className="text-[13px] text-[#e0e0e0]">
                   {selected.dropoffAddress?.address}
                 </p>
+                {selected.dropoffAddress?.label && (
+                  <p className="text-[11px] text-[#777]">
+                    📍 {selected.dropoffAddress.label}
+                  </p>
+                )}
               </div>
             </div>
             {selected.package && (
@@ -545,9 +575,8 @@ export default function TrackService() {
             </div>
           )}
 
-          {/* Cancel — while pending, or after the rider confirmed a ride but before you pay */}
-          {(status === "pending" ||
-            (status === "rider_accepted" && !isPaid)) && (
+          {/* Cancel — only while waiting for the selected rider to confirm */}
+          {status === "pending" && (
             <button
               onClick={handleCancel}
               disabled={cancelling}

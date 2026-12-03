@@ -92,8 +92,8 @@ function NumberInput({
   );
 }
 
-/* ─── Dollar input with NGN equivalent ──────────────────────────────────── */
-function UsdInput({
+/* ─── NGN input with USD equivalent ─────────────────────────────────────── */
+function NgnInput({
   value,
   onChange,
   placeholder = "0.00",
@@ -104,16 +104,18 @@ function UsdInput({
   placeholder?: string;
   label?: string;
 }) {
-  const { convert, loading } = useExchangeRate("USD", "NGN");
+  const { rate, loading } = useExchangeRate("USD", "NGN");
   const num = typeof value === "number" ? value : 0;
-  const ngnVal = num > 0 ? convert(num) : null;
+  // The exchange-rate hook returns how many NGN equal one USD.
+  // Pricing values are stored in NGN, so divide to display the USD estimate.
+  const usdValue = num > 0 && rate ? num / rate : null;
 
   return (
     <div>
       {label && <Label text={label} />}
       <div className="relative">
         <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[13px] text-[#555] pointer-events-none select-none">
-          $
+          ₦
         </span>
         <input
           type="number"
@@ -133,18 +135,30 @@ function UsdInput({
       </div>
       <div className="h-4 mt-0.5 flex items-center">
         {loading && num > 0 && (
-          <span className="text-[10px] text-[#444]">Loading rate...</span>
+          <span className="text-[10px] text-[#444]">
+            Loading USD estimate...
+          </span>
         )}
-        {!loading && ngnVal !== null && num > 0 && (
+        {!loading && usdValue !== null && (
           <span className="text-[10px] text-[#555]">
             ≈{" "}
             <span className="text-[#aaa] font-medium">
-              ₦{ngnVal.toLocaleString("en-NG")}
+              $
+              {usdValue.toLocaleString("en-US", {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              })}{" "}
+              USD
             </span>
           </span>
         )}
         {!loading && num === 0 && (
-          <span className="text-[10px] text-[#333]">Enter amount in USD</span>
+          <span className="text-[10px] text-[#333]">Enter amount in NGN</span>
+        )}
+        {!loading && num > 0 && !rate && (
+          <span className="text-[10px] text-[#444]">
+            USD estimate unavailable
+          </span>
         )}
       </div>
     </div>
@@ -184,8 +198,8 @@ function WeightTierRow({
         />
       </div>
       <div>
-        {index === 0 && <Label text="Price (USD)" />}
-        <UsdInput
+        {index === 0 && <Label text="Price (NGN)" />}
+        <NgnInput
           value={tier.price}
           onChange={(v) => onChange({ ...tier, price: v })}
           placeholder="10.00"
@@ -444,14 +458,14 @@ function RuleFormModal({
 
           {/* Fees */}
           <div className="grid grid-cols-2 gap-3">
-            <UsdInput
-              label="Insurance Fee (USD)"
+            <NgnInput
+              label="Insurance Fee (NGN)"
               value={form.insuranceFee}
               onChange={(v) => set({ insuranceFee: v })}
               placeholder="2.00"
             />
-            <UsdInput
-              label="Packaging Fee (USD)"
+            <NgnInput
+              label="Packaging Fee (NGN)"
               value={form.packagingFee}
               onChange={(v) => set({ packagingFee: v })}
               placeholder="1.00"
@@ -514,7 +528,18 @@ function RuleCard({
   onToggle: () => void;
   onDelete: () => void;
 }) {
-  const { convert } = useExchangeRate("USD", "NGN");
+  const { rate } = useExchangeRate("USD", "NGN");
+  const toUsd = (amount: number) => (rate && amount > 0 ? amount / rate : null);
+  const formatNgn = (amount: number) =>
+    `₦${amount.toLocaleString("en-NG", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })}`;
+  const formatUsd = (amount: number) =>
+    `$${amount.toLocaleString("en-US", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })}`;
 
   return (
     <div
@@ -575,7 +600,7 @@ function RuleCard({
           ))}
         </div>
         {rule.weightTiers.map((tier, i) => {
-          const ngnPrice = convert(tier.price);
+          const usdPrice = toUsd(tier.price);
           return (
             <div
               key={i}
@@ -589,11 +614,11 @@ function RuleCard({
               </span>
               <div>
                 <span className="text-[12px] font-semibold text-[#e0e0e0]">
-                  ${tier.price.toLocaleString()}
+                  {formatNgn(tier.price)}
                 </span>
-                {ngnPrice && (
-                  <span className="text-[10px] text-[#555] ml-1">
-                    ≈ ₦{ngnPrice.toLocaleString("en-NG")}
+                {usdPrice !== null && (
+                  <span className="text-[10px] text-[#555] block">
+                    ≈ {formatUsd(usdPrice)}
                   </span>
                 )}
               </div>
@@ -608,7 +633,7 @@ function RuleCard({
           { label: "Insurance", value: rule.insuranceFee },
           { label: "Packaging", value: rule.packagingFee },
         ].map((f) => {
-          const ngn = convert(f.value);
+          const usd = toUsd(f.value);
           return (
             <div
               key={f.label}
@@ -616,12 +641,10 @@ function RuleCard({
             >
               <p className="text-[10px] text-[#555] mb-0.5">{f.label} Fee</p>
               <p className="text-[12px] font-semibold text-[#e0e0e0]">
-                ${f.value}
+                {formatNgn(f.value)}
               </p>
-              {ngn && (
-                <p className="text-[10px] text-[#555]">
-                  ≈ ₦{ngn.toLocaleString("en-NG")}
-                </p>
+              {usd !== null && (
+                <p className="text-[10px] text-[#555]">≈ {formatUsd(usd)}</p>
               )}
             </div>
           );
@@ -793,7 +816,7 @@ export default function PricingPage() {
               Pricing Rules
             </h1>
             <p className="text-[11px] text-[#555] hidden sm:block">
-              All prices in USD · NGN equivalent shown
+              All prices in NGN · USD equivalent shown
             </p>
           </div>
         </div>
@@ -880,7 +903,7 @@ export default function PricingPage() {
               key={s.label}
               className="bg-[#1a1a1a] border border-[#222] rounded-2xl p-3 lg:p-4"
             >
-              <DollarIcon size={14} color="#555" />
+              {/* <DollarIcon size={14} color="#555" /> */}
               <div
                 className={`font-[var(--font-syne)] font-bold text-2xl mt-2 ${s.color}`}
               >

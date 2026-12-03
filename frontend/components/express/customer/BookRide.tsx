@@ -9,8 +9,9 @@ import {
 } from "@/lib/express/api";
 import { useCustomerProfile } from "@/lib/hooks/useCustomerProfile";
 import RiderCard from "../shared/RiderCard";
-import MapPlaceholder from "../shared/MapPlaceholder";
-import { MapPinIcon, AlertTriangleIcon, RefreshIcon } from "@/components/Icons";
+import RoutePicker from "../shared/RoutePicker";
+import { Place, toBookingAddress } from "@/lib/express/geo";
+import { AlertTriangleIcon, RefreshIcon } from "@/components/Icons";
 
 // Ride flow: choose a rider → they confirm → you pay (on the Track page) → trip.
 type Step = "route" | "rider" | "details";
@@ -25,8 +26,11 @@ export default function BookRide() {
   const profile = useCustomerProfile();
 
   const [step, setStep] = useState<Step>("route");
-  const [pickup, setPickup] = useState("");
-  const [destination, setDestination] = useState("");
+  const [pickupPlace, setPickupPlace] = useState<Place>({ address: "" });
+  const [dropPlace, setDropPlace] = useState<Place>({ address: "" });
+  const [distanceKm, setDistanceKm] = useState<number | null>(null);
+  const pickup = pickupPlace.address;
+  const destination = dropPlace.address;
 
   // Online, verified riders (GET /express/riders/available)
   const [riders, setRiders] = useState<AvailableRider[]>([]);
@@ -99,8 +103,9 @@ export default function BookRide() {
         requestedRiderId: selectedRider.id,
         customerName: customerName.trim() || undefined,
         customerPhone: customerPhone.trim(),
-        pickupAddress: { address: pickup.trim() },
-        dropoffAddress: { address: destination.trim() },
+        pickupAddress: toBookingAddress(pickupPlace),
+        dropoffAddress: toBookingAddress(dropPlace),
+        distanceKm: distanceKm ?? undefined,
         fareAmount: Number(fareAmount),
         rideType,
         passengerCount: Number(passengerCount),
@@ -165,35 +170,14 @@ export default function BookRide() {
       {/* Step 1: route */}
       {step === "route" && (
         <div className="flex flex-col gap-4">
-          <MapPlaceholder
-            pickup={pickup || "Pickup location"}
-            destination={destination || "Destination"}
-            height="h-48"
+          <RoutePicker
+            pickup={pickupPlace}
+            dropoff={dropPlace}
+            onPickupChange={setPickupPlace}
+            onDropoffChange={setDropPlace}
+            onDistanceChange={setDistanceKm}
+            mapClassName="h-52"
           />
-          <div className="flex flex-col gap-3">
-            <div className="relative">
-              <div className="absolute left-3 top-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-green-400" />
-              <input
-                value={pickup}
-                onChange={(e) => setPickup(e.target.value)}
-                placeholder="Enter pickup location..."
-                className={`${inputCls} pl-9`}
-              />
-            </div>
-            <div className="relative">
-              <MapPinIcon
-                size={14}
-                color="#ff2d2d"
-                className="absolute left-3 top-1/2 -translate-y-1/2"
-              />
-              <input
-                value={destination}
-                onChange={(e) => setDestination(e.target.value)}
-                placeholder="Enter destination..."
-                className={`${inputCls} pl-9`}
-              />
-            </div>
-          </div>
           <button
             onClick={() => {
               setError(null);

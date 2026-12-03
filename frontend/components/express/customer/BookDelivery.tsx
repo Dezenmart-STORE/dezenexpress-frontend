@@ -1,14 +1,19 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
-import { expressBookingApi } from "@/lib/express/api";
+import {
+  expressBookingApi,
+  expressRiderPublicApi,
+  AvailableRider,
+} from "@/lib/express/api";
 import { useCustomerProfile } from "@/lib/hooks/useCustomerProfile";
-import BankTransferPayment from "./BankTransferPayment";
-import MapPlaceholder from "../shared/MapPlaceholder";
-import { MapPinIcon, AlertTriangleIcon } from "@/components/Icons";
+import RiderCard from "../shared/RiderCard";
+import RoutePicker from "../shared/RoutePicker";
+import { Place, toBookingAddress } from "@/lib/express/geo";
+import { AlertTriangleIcon, RefreshIcon } from "@/components/Icons";
 
-type Step = "package" | "people" | "payment";
+type Step = "package" | "people" | "rider";
 type Size = "small" | "medium" | "large";
 
 const PACKAGE_SIZES: {
@@ -32,10 +37,6 @@ const PACKAGE_SIZES: {
   { value: "large", label: "Large", desc: "Large box, appliance", icon: "🗃" },
 ];
 
-function formatNGN(n: number) {
-  return `₦${n.toLocaleString("en-NG")}`;
-}
-
 const inputCls =
   "w-full bg-[#1a1a1a] border border-[#222] rounded-xl px-4 py-3 text-[13px] text-[#e0e0e0] focus:border-[#ff2d2d] focus:outline-none placeholder:text-[#444]";
 const labelCls =
@@ -46,8 +47,13 @@ export default function BookDelivery() {
   const profile = useCustomerProfile();
 
   const [step, setStep] = useState<Step>("package");
-  const [pickup, setPickup] = useState("");
-  const [destination, setDestination] = useState("");
+  const [pickupPlace, setPickupPlace] = useState<Place>({ address: "" });
+  const [dropPlace, setDropPlace] = useState<Place>({ address: "" });
+  const [distanceKm, setDistanceKm] = useState<number | null>(null);
+
+  const pickup = pickupPlace.address;
+  const destination = dropPlace.address;
+
   const [packageSize, setPackageSize] = useState<Size | "">("");
   const [description, setDescription] = useState("");
   const [weightKg, setWeightKg] = useState("");
@@ -60,26 +66,66 @@ export default function BookDelivery() {
   const [recipientPhone, setRecipientPhone] = useState("");
   const [recipientEmail, setRecipientEmail] = useState("");
 
+  const [riders, setRiders] = useState<AvailableRider[]>([]);
+  const [ridersLoading, setRidersLoading] = useState(false);
+  const [ridersError, setRidersError] = useState<string | null>(null);
+  const [selectedRider, setSelectedRider] = useState<AvailableRider | null>(
+    null,
+  );
+
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [bookingRef, setBookingRef] = useState("");
 
   useEffect(() => {
     setSenderName((v) => v || profile.name || "");
     setSenderPhone((v) => v || profile.phoneNumber || "");
   }, [profile]);
 
+  const loadRiders = useCallback(async () => {
+    setRidersLoading(true);
+    setRidersError(null);
+
+    try {
+      const res = await expressRiderPublicApi.getAvailable({ limit: 50 });
+      const list = res.data?.riders ?? [];
+      setRiders(list);
+
+      // Clear a selection if the rider is no longer available.
+      setSelectedRider((current) =>
+        current && list.some((r) => r.id === current.id) ? current : null,
+      );
+    } catch (err) {
+      setRidersError(
+        err instanceof Error ? err.message : "Could not load available riders",
+      );
+    } finally {
+      setRidersLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (step === "rider") loadRiders();
+  }, [step, loadRiders]);
+
   const validatePackage = () => {
     if (!pickup.trim() || !destination.trim())
       return (setError("Enter the pickup and delivery addresses"), false);
+
     if (!packageSize) return (setError("Choose a package size"), false);
+
     if (!description.trim())
       return (setError("Describe what you're sending"), false);
+
     const fare = Number(fareAmount);
     if (!fareAmount || Number.isNaN(fare) || fare <= 0)
       return (setError("Enter a valid fare amount"), false);
-    if (weightKg && (Number.isNaN(Number(weightKg)) || Number(weightKg) <= 0))
+
+    if (
+      weightKg &&
+      (!Number.isFinite(Number(weightKg)) || Number(weightKg) <= 0)
+    )
       return (setError("Weight must be a positive number"), false);
+
     setError(null);
     return true;
   };
@@ -87,29 +133,37 @@ export default function BookDelivery() {
   const validatePeople = () => {
     if (!senderPhone.trim())
       return (setError("Enter your phone number"), false);
+
     if (!recipientName.trim())
       return (setError("Enter the recipient's name"), false);
+
     if (!recipientPhone.trim())
       return (setError("Enter the recipient's phone"), false);
+
     if (recipientEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipientEmail))
       return (
         setError("Enter a valid recipient email or leave it blank"),
         false
       );
+
     setError(null);
     return true;
   };
 
-  const handleContinue = async () => {
-    if (!validatePeople() || !packageSize) return;
+  const handleBooking = async () => {
+    if (!validatePeople() || !selectedRider || !packageSize) return;
+
     setLoading(true);
     setError(null);
+
     try {
       const res = await expressBookingApi.bookDelivery({
+        requestedRiderId: selectedRider.id,
         customerName: senderName.trim() || undefined,
         customerPhone: senderPhone.trim(),
-        pickupAddress: { address: pickup.trim() },
-        dropoffAddress: { address: destination.trim() },
+        pickupAddress: toBookingAddress(pickupPlace),
+        dropoffAddress: toBookingAddress(dropPlace),
+        distanceKm: distanceKm ?? undefined,
         fareAmount: Number(fareAmount),
         package: {
           description: description.trim(),
@@ -121,22 +175,25 @@ export default function BookDelivery() {
         recipientEmail: recipientEmail.trim() || undefined,
         notes: notes.trim() || undefined,
       });
+
       const ref = res.data?.bookingRef;
       if (!ref) throw new Error("Booking failed — no reference returned");
-      setBookingRef(ref);
-      setStep("payment");
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Could not create booking");
-    } finally {
+
+      // Payment is intentionally NOT started here.
+      // The customer pays after the rider confirms, on the tracking page.
+      router.push(`/express/customer/track?booking=${encodeURIComponent(ref)}`);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Could not create delivery booking",
+      );
       setLoading(false);
     }
   };
 
-  const goToTracking = (ref: string) =>
-    router.push(`/express/customer/track?booking=${encodeURIComponent(ref)}`);
-
-  const stepOrder: Step[] = ["package", "people", "payment"];
-  const stepLabels = ["Package", "People", "Pay"];
+  const stepOrder: Step[] = ["package", "people", "rider"];
+  const stepLabels = ["Package", "People", "Rider"];
 
   return (
     <div className="flex-1 overflow-y-auto px-4 lg:px-7 py-4 lg:py-6 flex flex-col gap-5">
@@ -145,7 +202,7 @@ export default function BookDelivery() {
           Send a Package
         </h1>
         <p className="text-[12px] text-[#555]">
-          Pay by bank transfer — a rider collects your package once it's paid
+          Choose a rider. Once they confirm, you can pay by bank transfer.
         </p>
       </div>
 
@@ -153,6 +210,7 @@ export default function BookDelivery() {
         {stepOrder.map((s, i) => {
           const done = i < stepOrder.indexOf(step);
           const active = s === step;
+
           return (
             <div key={s} className="flex items-center gap-1.5 shrink-0">
               <div
@@ -179,38 +237,17 @@ export default function BookDelivery() {
         </div>
       )}
 
-      {/* Step 1: package */}
+      {/* Step 1: package and route */}
       {step === "package" && (
         <div className="flex flex-col gap-4">
-          <MapPlaceholder
-            pickup={pickup || "Pickup"}
-            destination={destination || "Delivery"}
-            height="h-40"
+          <RoutePicker
+            pickup={pickupPlace}
+            dropoff={dropPlace}
+            onPickupChange={setPickupPlace}
+            onDropoffChange={setDropPlace}
+            onDistanceChange={setDistanceKm}
+            mapClassName="h-44"
           />
-          <div className="flex flex-col gap-3">
-            <div className="relative">
-              <div className="absolute left-3 top-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-green-400" />
-              <input
-                value={pickup}
-                onChange={(e) => setPickup(e.target.value)}
-                placeholder="Pickup address..."
-                className={`${inputCls} pl-9`}
-              />
-            </div>
-            <div className="relative">
-              <MapPinIcon
-                size={14}
-                color="#ff2d2d"
-                className="absolute left-3 top-1/2 -translate-y-1/2"
-              />
-              <input
-                value={destination}
-                onChange={(e) => setDestination(e.target.value)}
-                placeholder="Delivery address..."
-                className={`${inputCls} pl-9`}
-              />
-            </div>
-          </div>
 
           <div>
             <p className={labelCls}>Package size</p>
@@ -266,9 +303,10 @@ export default function BookDelivery() {
               />
             </div>
           </div>
+
           <p className="text-[10px] text-[#444] -mt-2">
-            You set the fare for now. Riders see it when they review your
-            request, and you pay exactly this amount.
+            You set the fare. Your selected rider sees it when reviewing your
+            request, and you pay after they confirm.
           </p>
 
           <div>
@@ -283,7 +321,9 @@ export default function BookDelivery() {
           </div>
 
           <button
-            onClick={() => validatePackage() && setStep("people")}
+            onClick={() => {
+              if (validatePackage()) setStep("people");
+            }}
             className="w-full py-3 bg-[#ff2d2d] text-white rounded-xl text-[14px] font-semibold font-[var(--font-syne)] border-none cursor-pointer hover:opacity-90"
           >
             Continue →
@@ -291,7 +331,7 @@ export default function BookDelivery() {
         </div>
       )}
 
-      {/* Step 2: sender + recipient */}
+      {/* Step 2: sender and recipient */}
       {step === "people" && (
         <div className="flex flex-col gap-4">
           <div className="bg-[#1a1a1a] border border-[#222] rounded-2xl p-4 flex flex-col gap-3">
@@ -342,7 +382,7 @@ export default function BookDelivery() {
             />
             <p className="text-[10px] text-[#444]">
               If you add the recipient's email, the completion code is sent to
-              them too, so they can give it to the rider on delivery.
+              them too.
             </p>
           </div>
 
@@ -354,51 +394,97 @@ export default function BookDelivery() {
               ← Back
             </button>
             <button
-              onClick={handleContinue}
-              disabled={loading}
-              className="flex-[2] py-2.5 bg-[#ff2d2d] text-white rounded-xl text-[13px] font-semibold font-[var(--font-syne)] border-none cursor-pointer hover:opacity-90 disabled:opacity-30"
+              onClick={() => {
+                if (validatePeople()) setStep("rider");
+              }}
+              className="flex-[2] py-2.5 bg-[#ff2d2d] text-white rounded-xl text-[13px] font-semibold font-[var(--font-syne)] border-none cursor-pointer hover:opacity-90"
             >
-              {loading ? "Creating booking..." : "Continue to payment →"}
+              Choose a rider →
             </button>
           </div>
         </div>
       )}
 
-      {/* Step 3: pay by bank transfer */}
-      {step === "payment" && bookingRef && (
+      {/* Step 3: choose rider and create booking */}
+      {step === "rider" && (
         <div className="flex flex-col gap-4">
-          <div className="bg-[#1a1a1a] border border-[#222] rounded-2xl divide-y divide-[#1e1e1e]">
-            {[
-              { label: "Booking", value: bookingRef },
-              { label: "From", value: pickup },
-              { label: "To", value: destination },
-              { label: "Package", value: `${packageSize} · ${description}` },
-              {
-                label: "Recipient",
-                value: `${recipientName} · ${recipientPhone}`,
-              },
-              { label: "Fare", value: formatNGN(Number(fareAmount)) },
-            ].map(({ label, value }) => (
-              <div
-                key={label}
-                className="flex items-center justify-between px-5 py-2.5 gap-4"
-              >
-                <p className="text-[12px] text-[#555] shrink-0">{label}</p>
-                <p className="text-[12px] text-[#e0e0e0] font-medium text-right truncate max-w-[65%] capitalize">
-                  {value}
-                </p>
-              </div>
-            ))}
+          <div className="bg-[#1a1a1a] border border-[#222] rounded-xl px-4 py-3 flex flex-col gap-1 text-[12px] text-[#aaa]">
+            <span className="truncate">● {pickup}</span>
+            <span className="truncate">⌖ {destination}</span>
+            <span className="text-[#e0e0e0] font-medium">
+              Package: {packageSize} · {description}
+            </span>
           </div>
 
-          <BankTransferPayment
-            bookingRef={bookingRef}
-            onPaid={() => setTimeout(() => goToTracking(bookingRef), 1500)}
-            onCancelled={() => {
-              setBookingRef("");
-              setStep("people");
-            }}
-          />
+          <div className="flex items-center justify-between">
+            <p className="text-[12px] text-[#555]">
+              {ridersLoading
+                ? "Looking for riders…"
+                : `${riders.length} rider${riders.length !== 1 ? "s" : ""} online`}
+            </p>
+            <button
+              onClick={loadRiders}
+              disabled={ridersLoading}
+              className="p-2 bg-[#1a1a1a] border border-[#222] rounded-xl cursor-pointer hover:border-[#333] disabled:opacity-40"
+              aria-label="Refresh riders"
+            >
+              <RefreshIcon size={14} color="#555" />
+            </button>
+          </div>
+
+          {ridersError && (
+            <div className="flex items-center gap-2 px-3 py-2.5 bg-red-500/10 border border-red-500/20 rounded-xl text-[12px] text-red-400">
+              <AlertTriangleIcon size={13} color="currentColor" />
+              {ridersError}
+            </div>
+          )}
+
+          {ridersLoading && riders.length === 0 ? (
+            <div className="flex justify-center py-10">
+              <div className="w-8 h-8 border-2 border-[#ff2d2d] border-t-transparent rounded-full animate-spin" />
+            </div>
+          ) : riders.length === 0 && !ridersError ? (
+            <p className="text-[12px] text-[#555] text-center py-10">
+              No riders are online right now. Tap refresh in a moment.
+            </p>
+          ) : (
+            <div className="flex flex-col gap-3">
+              {riders.map((r) => (
+                <RiderCard
+                  key={r.id}
+                  rider={r}
+                  selected={selectedRider?.id === r.id}
+                  onSelect={() =>
+                    setSelectedRider(selectedRider?.id === r.id ? null : r)
+                  }
+                  showActions={false}
+                />
+              ))}
+            </div>
+          )}
+
+          <p className="text-[10px] text-[#444]">
+            The selected rider must confirm your delivery before you can pay.
+            You won't be charged while waiting for their response.
+          </p>
+
+          <div className="flex gap-3">
+            <button
+              onClick={() => setStep("people")}
+              className="flex-1 py-2.5 bg-transparent border border-[#222] text-[#666] rounded-xl text-[13px] cursor-pointer hover:border-[#333]"
+            >
+              ← Back
+            </button>
+            <button
+              onClick={handleBooking}
+              disabled={!selectedRider || loading}
+              className="flex-[2] py-2.5 bg-[#ff2d2d] text-white rounded-xl text-[13px] font-semibold font-[var(--font-syne)] border-none cursor-pointer hover:opacity-90 disabled:opacity-30"
+            >
+              {loading
+                ? "Creating booking..."
+                : `Request ${selectedRider?.name.split(" ")[0] ?? "rider"} →`}
+            </button>
+          </div>
         </div>
       )}
     </div>

@@ -127,8 +127,10 @@ export interface Address {
   lng?: number;
 }
 
-/** pending | rider_accepted (rides: rider confirmed, customer can pay) | accepted | arrived_at_pickup
- *  | in_progress | arrived_at_dropoff | completed | cancelled */
+/** pending (awaiting rider confirmation) | rider_accepted (rider confirmed; customer can pay)
+ * | accepted (payment received) | arrived_at_pickup | in_progress
+ * | arrived_at_dropoff | completed | cancelled
+ */
 export type BookingStatus = string;
 /** unpaid | pending | paid */
 export type PaymentStatus = string;
@@ -242,6 +244,8 @@ export interface RideBookingInput {
 }
 
 export interface DeliveryBookingInput {
+  /** Required: selected online, verified rider from GET /express/riders/available. */
+  requestedRiderId: string;
   customerPhone?: string;
   customerName?: string;
   pickupAddress: Address;
@@ -364,10 +368,9 @@ export const paymentApi = {
   methods: () => request<any>("/payments/methods?product=dezenexpress"),
 
   /**
-   * POST /express/payments/initiate — the Express payment call. For rides it works
-   * once the rider has confirmed (status rider_accepted); the shared
-   * /payments/fiat/initialize rejected rider_accepted with
-   * 'Cannot pay for a booking with status "rider_accepted"'.
+   * POST /express/payments/initiate — Express payment call.
+   * For both rides and deliveries, payment can be initiated after the
+   * selected rider confirms (status: rider_accepted).
    * Safe to call again while the account is open (returns the same account).
    * Response: data.reference, data.virtualAccount, data.amount, data.currency.
    */
@@ -652,6 +655,33 @@ export const riderApi = {
       { method: "PATCH", auth: "rider" },
     ),
 
+  /** GET /express/rider/delivery-requests — deliveries assigned to this rider */
+  getDeliveryRequests: (page = 1, limit = 10) =>
+    request<{
+      status: string;
+      data: {
+        bookings?: RiderRequest[];
+        requests?: RiderRequest[];
+        total?: number;
+      };
+    }>(`/express/rider/delivery-requests?page=${page}&limit=${limit}`, {
+      auth: "rider",
+    }),
+
+  /** PATCH /express/rider/delivery-requests/:id/confirm */
+  confirmDeliveryRequest: (id: string) =>
+    request<{ status: string; data?: any }>(
+      `/express/rider/delivery-requests/${id}/confirm`,
+      { method: "PATCH", auth: "rider" },
+    ),
+
+  /** PATCH /express/rider/delivery-requests/:id/reject */
+  rejectDeliveryRequest: (id: string) =>
+    request<{ status: string; data?: any }>(
+      `/express/rider/delivery-requests/${id}/reject`,
+      { method: "PATCH", auth: "rider" },
+    ),
+
   /** GET /express/rider/bookings — current jobs with contact details */
   getJobs: () =>
     request<{ status: string; data: { bookings: RiderJob[] } }>(
@@ -710,6 +740,19 @@ export const riderApi = {
       status: string;
       data: { banks: { code: string; name: string }[] };
     }>("/express/rider/banks", { auth: "rider" }),
+
+  /** POST /vendors/banks/resolve — verify bank account */
+  resolveBankAccount: (body: { bankCode: string; accountNumber: string }) =>
+    request<{
+      status: string;
+      data: {
+        accountName: string;
+      };
+    }>("/vendors/banks/resolve", {
+      method: "POST",
+      body,
+      auth: "rider",
+    }),
 
   /** PUT /express/rider/payout-account — needs the rider's password */
   setPayoutAccount: (body: {

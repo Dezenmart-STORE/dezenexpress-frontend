@@ -4,6 +4,8 @@ import { useState, useEffect, useCallback } from "react";
 import { riderApi, RiderJob, ApiError } from "@/lib/express/api";
 import StatusTracker from "../shared/StatusTracker";
 import MapPlaceholder from "../shared/MapPlaceholder";
+import MapView from "../shared/MapView";
+import { toPoint, googleMapsDirectionsUrl } from "@/lib/express/geo";
 import {
   MapPinIcon,
   CheckCircleIcon,
@@ -106,11 +108,38 @@ function JobCard({
 
   return (
     <div className="flex flex-col gap-4">
-      <MapPlaceholder
-        pickup={job.pickupAddress?.address}
-        destination={job.dropoffAddress?.address}
-        height="h-40"
-      />
+      {(() => {
+        const from = toPoint(job.pickupAddress);
+        const to = toPoint(job.dropoffAddress);
+        return from && to ? (
+          <MapView pickup={from} dropoff={to} className="h-44" />
+        ) : (
+          <MapPlaceholder
+            pickup={job.pickupAddress?.address}
+            destination={job.dropoffAddress?.address}
+            height="h-40"
+          />
+        );
+      })()}
+
+      <div className="flex gap-2">
+        <a
+          href={googleMapsDirectionsUrl(job.pickupAddress)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex-1 text-center py-2.5 bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl text-[12px] font-semibold text-[#aaa] no-underline hover:border-[#444]"
+        >
+          Navigate to pickup
+        </a>
+        <a
+          href={googleMapsDirectionsUrl(job.dropoffAddress)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex-1 text-center py-2.5 bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl text-[12px] font-semibold text-[#aaa] no-underline hover:border-[#444]"
+        >
+          Navigate to drop-off
+        </a>
+      </div>
 
       <div className="bg-[#1a1a1a] border border-[#222] rounded-2xl p-4 flex flex-col gap-3">
         <div className="flex items-center justify-between">
@@ -177,6 +206,11 @@ function JobCard({
               <p className="text-[13px] text-[#e0e0e0]">
                 {job.pickupAddress?.address}
               </p>
+              {job.pickupAddress?.label && (
+                <p className="text-[11px] text-amber-400">
+                  📍 {job.pickupAddress.label}
+                </p>
+              )}
             </div>
           </div>
           <div className="flex items-start gap-3 py-2.5">
@@ -188,6 +222,11 @@ function JobCard({
               <p className="text-[13px] text-[#e0e0e0]">
                 {job.dropoffAddress?.address}
               </p>
+              {job.dropoffAddress?.label && (
+                <p className="text-[11px] text-amber-400">
+                  📍 {job.dropoffAddress.label}
+                </p>
+              )}
             </div>
           </div>
           {job.package && (

@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useSidebar } from "./SidebarContext";
 import { useLogout } from "@/lib/hooks/useAuth";
 import { useProviderInfo } from "@/lib/hooks/useProviderInfo";
+import { useIsAdmin } from "@/lib/hooks/useIsAdmin";
 import { useUnreadCount } from "@/lib/hooks/useNotifications";
 import {
   GridIcon,
@@ -105,6 +106,7 @@ function NavLink({
 function SidebarInner({ collapsed }: { collapsed: boolean }) {
   const logout = useLogout();
   const provider = useProviderInfo();
+  const isAdmin = useIsAdmin() === true;
   const { count: unreadCount } = useUnreadCount();
 
   const initials = provider?.name
@@ -140,9 +142,11 @@ function SidebarInner({ collapsed }: { collapsed: boolean }) {
 
         {/* Main nav */}
         <nav className="flex flex-col gap-0.5">
-          {mainNav.map((item) => (
-            <NavLink key={item.href} {...item} collapsed={collapsed} />
-          ))}
+          {mainNav
+            .filter((item) => item.href !== "/admin" || isAdmin)
+            .map((item) => (
+              <NavLink key={item.href} {...item} collapsed={collapsed} />
+            ))}
         </nav>
 
         {/* DezenExpress services */}
@@ -232,7 +236,7 @@ export default function Sidebar() {
     <>
       {isOpen && (
         <div
-          className="fixed inset-0 bg-black/60 backdrop-blur-sm z-30 lg:hidden"
+          className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[45] lg:hidden"
           onClick={close}
         />
       )}
@@ -240,7 +244,7 @@ export default function Sidebar() {
       {/* Mobile drawer */}
       <aside
         className={`
-        fixed top-0 left-0 h-full z-40 w-[220px]
+        fixed top-0 left-0 h-dvh z-50 w-[220px]
         bg-[#141414] border-r border-[#1e1e1e] p-3.5
         transition-transform duration-300 ease-in-out lg:hidden
         ${isOpen ? "translate-x-0" : "-translate-x-full"}

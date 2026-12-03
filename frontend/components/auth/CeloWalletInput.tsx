@@ -101,9 +101,11 @@ export default function CeloWalletInput({
         {showSuccess && (
           <p className="text-[10px] text-green-400">✓ Valid Celo address</p>
         )}
+
         {!touched && !value && (
           <p className="text-[10px] text-[#444]">
-            Enter your Celo wallet address to receive delivery payments
+            Optional: Enter your Celo wallet address to receive delivery
+            payments
           </p>
         )}
       </div>

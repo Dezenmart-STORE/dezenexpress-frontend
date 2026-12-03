@@ -137,6 +137,9 @@ function RequestCard({
 export default function RiderRequests() {
   const [rides, setRides] = useState<RiderRequest[]>([]);
   const [deliveries, setDeliveries] = useState<RiderRequest[]>([]);
+  const [selectedDeliveries, setSelectedDeliveries] = useState<RiderRequest[]>(
+    [],
+  );
   const [loading, setLoading] = useState(true);
   const [actId, setActId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -145,20 +148,35 @@ export default function RiderRequests() {
 
   const load = useCallback((silent = false) => {
     if (!silent) setLoading(true);
-    // Load both lists independently so one failing doesn't hide the other.
-    Promise.allSettled([riderApi.getRideRequests(), riderApi.getRequests()])
-      .then(([rideRes, delRes]) => {
+
+    // Load all three request types independently.
+    Promise.allSettled([
+      riderApi.getRideRequests(),
+      riderApi.getRequests(),
+      riderApi.getDeliveryRequests(),
+    ])
+      .then(([rideRes, delRes, selectedDelRes]) => {
         if (rideRes.status === "fulfilled") {
           const d = rideRes.value.data;
           setRides(d?.bookings ?? d?.requests ?? []);
         }
+
+        // Legacy paid, open-pool deliveries.
         if (delRes.status === "fulfilled") {
           setDeliveries(delRes.value.data?.bookings ?? []);
         }
+
+        // New unpaid deliveries assigned to this rider.
+        if (selectedDelRes.status === "fulfilled") {
+          const d = selectedDelRes.value.data;
+          setSelectedDeliveries(d?.bookings ?? d?.requests ?? []);
+        }
+
         if (!silent) {
-          const failed = [rideRes, delRes].find(
+          const failed = [rideRes, delRes, selectedDelRes].find(
             (r) => r.status === "rejected",
           ) as PromiseRejectedResult | undefined;
+
           setError(
             failed
               ? (failed.reason?.message ?? "Could not load requests")
@@ -201,7 +219,7 @@ export default function RiderRequests() {
     }
   };
 
-  const total = rides.length + deliveries.length;
+  const total = rides.length + deliveries.length + selectedDeliveries.length;
 
   return (
     <div className="flex-1 overflow-y-auto px-4 lg:px-7 py-4 lg:py-6 flex flex-col gap-5">
@@ -269,8 +287,8 @@ export default function RiderRequests() {
             No requests right now
           </p>
           <p className="text-[12px] text-center max-w-xs">
-            Go online from your profile. Ride requests chosen for you and paid
-            delivery requests show up here automatically.
+            Go online from your profile. Ride requests, deliveries assigned to
+            you, and paid open delivery requests show up here automatically.
           </p>
         </div>
       ) : (
@@ -315,11 +333,57 @@ export default function RiderRequests() {
             </section>
           )}
 
+          {selectedDeliveries.length > 0 && (
+            <section className="flex flex-col gap-3">
+              <div>
+                <h2 className="font-[var(--font-syne)] font-semibold text-[14px] text-[#e0e0e0]">
+                  Delivery requests assigned to you
+                </h2>
+                <p className="text-[11px] text-[#555]">
+                  A customer selected you. Confirm the delivery before the
+                  customer pays.
+                </p>
+              </div>
+
+              {selectedDeliveries.map((req) => (
+                <RequestCard
+                  key={req.id}
+                  req={req}
+                  loading={actId === req.id}
+                  acceptLabel="Confirm delivery"
+                  rejectLabel="Decline"
+                  onAccept={() =>
+                    run(
+                      req.id,
+                      () => riderApi.confirmDeliveryRequest(req.id),
+                      () =>
+                        setSelectedDeliveries((prev) =>
+                          prev.filter((r) => r.id !== req.id),
+                        ),
+                      "Delivery confirmed. The customer can now pay. The delivery will appear in your active jobs after payment.",
+                    )
+                  }
+                  onReject={() =>
+                    run(
+                      req.id,
+                      () => riderApi.rejectDeliveryRequest(req.id),
+                      () =>
+                        setSelectedDeliveries((prev) =>
+                          prev.filter((r) => r.id !== req.id),
+                        ),
+                      "Delivery rejected. The customer can choose another rider.",
+                    )
+                  }
+                />
+              ))}
+            </section>
+          )}
+
           {deliveries.length > 0 && (
             <section className="flex flex-col gap-3">
               <div>
                 <h2 className="font-[var(--font-syne)] font-semibold text-[14px] text-[#e0e0e0]">
-                  Delivery requests
+                  Open delivery requests
                 </h2>
                 <p className="text-[11px] text-[#555]">
                   Paid deliveries open to every rider. First to accept gets it.

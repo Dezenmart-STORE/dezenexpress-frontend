@@ -70,6 +70,6 @@ export function useLogout() {
   const router = useRouter();
   return () => {
     clearToken();
-    router.push("/login");
+    router.replace("/login");
   };
 }
