@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import Link from "next/link";
+import { useLogout } from "@/lib/hooks/useAuth";
 import {
   onboardingApi,
   locationsApi,
@@ -54,14 +56,31 @@ interface Props {
   providerName?: string;
   providerImage?: string;
   onComplete: () => void;
+  /** Hide the modal without losing what was typed. Omit to make setup mandatory. */
+  onDismiss?: () => void;
+  /** The modal stays mounted while hidden, so the form keeps its state. */
+  open?: boolean;
 }
 
 export default function OnboardingModal({
   providerName,
   providerImage,
   onComplete,
+  onDismiss,
+  open = true,
 }: Props) {
+  const logout = useLogout();
   const [step, setStep] = useState<1 | 2>(1);
+
+  // Escape = "finish later"
+  useEffect(() => {
+    if (!open || !onDismiss) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onDismiss();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onDismiss]);
 
   const [name, setName] = useState(providerName ?? "");
   const [phone, setPhone] = useState("");
@@ -209,10 +228,25 @@ export default function OnboardingModal({
     "text-[11px] font-medium text-[#555] uppercase tracking-wider mb-1.5 block";
 
   return (
-    <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Complete your provider profile"
+      className={`fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 ${open ? "" : "hidden"}`}
+    >
       <div className="w-full max-w-md max-h-[90vh] overflow-y-auto bg-[#1a1a1a] border border-[#222] rounded-2xl shadow-2xl">
         {/* Header */}
-        <div className="bg-[#141414] border-b border-[#222] px-6 py-5 flex flex-col items-center gap-3 text-center">
+        <div className="relative bg-[#141414] border-b border-[#222] px-6 py-5 flex flex-col items-center gap-3 text-center">
+          {onDismiss && (
+            <button
+              type="button"
+              onClick={onDismiss}
+              aria-label="Close and finish later"
+              className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full border-none bg-transparent text-[16px] text-[#666] cursor-pointer transition-colors hover:bg-white/5 hover:text-white"
+            >
+              ✕
+            </button>
+          )}
           {providerImage ? (
             <img
               src={providerImage}
@@ -469,6 +503,36 @@ export default function OnboardingModal({
               </div>
             </>
           )}
+        </div>
+
+        {/* Exits: leave without being stuck in the form */}
+        <div className="flex items-center justify-between gap-3 border-t border-[#222] bg-[#141414] px-6 py-3.5 text-[12px]">
+          {onDismiss ? (
+            <button
+              type="button"
+              onClick={onDismiss}
+              className="cursor-pointer border-none bg-transparent p-0 text-[#aaa] transition-colors hover:text-white"
+            >
+              I'll finish later
+            </button>
+          ) : (
+            <span />
+          )}
+          <div className="flex items-center gap-4">
+            <Link
+              href="/?choose=1"
+              className="text-[#777] no-underline transition-colors hover:text-white"
+            >
+              Back to home
+            </Link>
+            <button
+              type="button"
+              onClick={logout}
+              className="cursor-pointer border-none bg-transparent p-0 text-red-400 transition-colors hover:text-red-300"
+            >
+              Sign out
+            </button>
+          </div>
         </div>
       </div>
     </div>

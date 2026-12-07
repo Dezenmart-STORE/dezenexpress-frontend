@@ -17,6 +17,8 @@ export default function DashboardGroupLayout({
   // null while we check the session, then true / false
   const [authed, setAuthed] = useState<boolean | null>(null);
   const [showOnboarding, setShowOnboarding] = useState(false);
+  // The modal can be closed for now; a reminder banner then lets them reopen it.
+  const [modalOpen, setModalOpen] = useState(true);
   const [providerName, setProviderName] = useState<string | undefined>();
   const [providerImage, setProviderImage] = useState<string | undefined>();
 
@@ -77,6 +79,19 @@ export default function DashboardGroupLayout({
 
         {/* Main content — add pb-16 on mobile for bottom nav */}
         <div className="flex-1 flex flex-col lg:overflow-hidden min-w-0 pb-16 lg:pb-0">
+          {showOnboarding && !modalOpen && (
+            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-amber-500/20 bg-amber-500/10 px-4 py-2.5">
+              <p className="text-[12px] text-amber-300">
+                Your provider profile isn't finished yet.
+              </p>
+              <button
+                onClick={() => setModalOpen(true)}
+                className="shrink-0 cursor-pointer rounded-lg border-none bg-amber-500/20 px-3 py-1.5 text-[12px] font-semibold text-amber-200 transition-colors hover:bg-amber-500/30"
+              >
+                Continue setup
+              </button>
+            </div>
+          )}
           {children}
         </div>
       </div>
@@ -89,6 +104,8 @@ export default function DashboardGroupLayout({
         <OnboardingModal
           providerName={providerName}
           providerImage={providerImage}
+          open={modalOpen}
+          onDismiss={() => setModalOpen(false)}
           onComplete={() => setShowOnboarding(false)}
         />
       )}
