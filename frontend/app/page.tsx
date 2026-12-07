@@ -22,6 +22,11 @@ export default function SplashScreen() {
 
   // Splash for 1.8s, then reveal the role cards.
   useEffect(() => {
+    // "Back to home" links use /?choose=1 to skip the intro and show the role cards at once.
+    if (new URLSearchParams(window.location.search).has("choose")) {
+      setStage("choose");
+      return;
+    }
     const t = setTimeout(() => setStage("choose"), 1800);
     return () => clearTimeout(t);
   }, []);

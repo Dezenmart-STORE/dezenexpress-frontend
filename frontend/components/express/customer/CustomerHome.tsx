@@ -1,210 +1,424 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { VEHICLE_TYPES } from "@/lib/express/types";
+import { expressBookingApi, Booking, ApiError } from "@/lib/express/api";
+import {
+  getCustomerToken,
+  getCustomerUser,
+  startGoogleSignIn,
+  setReturnTo,
+} from "@/lib/express/customerAuth";
+import InstallPrompt from "@/components/pwa/InstallPrompt";
 
-const QUICK_ACTIONS = [
+const FINISHED = ["completed", "cancelled"];
+
+type Tone = "amber" | "blue" | "green" | "red";
+
+const TONE: Record<Tone, string> = {
+  amber: "bg-amber-500/15 text-amber-400",
+  blue: "bg-blue-500/15 text-blue-400",
+  green: "bg-green-500/15 text-green-400",
+  red: "bg-red-500/15 text-red-400",
+};
+
+/** Plain-language status for a booking, and whether the customer still has to pay. */
+function statusInfo(b: Booking): {
+  label: string;
+  tone: Tone;
+  needsPayment: boolean;
+} {
+  const isRide = b.type === "ride";
+  const paid = b.paymentStatus === "paid";
+  switch (b.status) {
+    case "pending":
+      if (isRide)
+        return {
+          label: "Waiting for your rider",
+          tone: "amber",
+          needsPayment: false,
+        };
+      return paid
+        ? { label: "Finding a rider", tone: "amber", needsPayment: false }
+        : { label: "Awaiting payment", tone: "amber", needsPayment: true };
+    case "rider_accepted":
+      return paid
+        ? { label: "Rider confirmed", tone: "blue", needsPayment: false }
+        : {
+            label: "Rider confirmed · pay to continue",
+            tone: "amber",
+            needsPayment: true,
+          };
+    case "accepted":
+      return { label: "Rider on the way", tone: "blue", needsPayment: false };
+    case "arrived_at_pickup":
+      return { label: "Rider at pickup", tone: "blue", needsPayment: false };
+    case "in_progress":
+      return {
+        label: isRide ? "Trip in progress" : "On the way",
+        tone: "blue",
+        needsPayment: false,
+      };
+    case "arrived_at_dropoff":
+      return {
+        label: "Arrived at drop-off",
+        tone: "blue",
+        needsPayment: false,
+      };
+    case "completed":
+      return { label: "Completed", tone: "green", needsPayment: false };
+    case "cancelled":
+      return { label: "Cancelled", tone: "red", needsPayment: false };
+    default:
+      return {
+        label: b.status.replace(/_/g, " "),
+        tone: "amber",
+        needsPayment: false,
+      };
+  }
+}
+
+function formatNGN(n: number) {
+  return `₦${Number(n).toLocaleString("en-NG")}`;
+}
+
+function formatDate(iso: string) {
+  return new Date(iso).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+  });
+}
+
+const HOW_IT_WORKS = [
+  ["Book", "Enter your route and fare. For rides, pick an online rider."],
+  [
+    "Rider confirms",
+    "Rides go to the rider you chose. If they decline, pick another.",
+  ],
+  [
+    "Pay by bank transfer",
+    "Send the exact fare to a one-time account we give you.",
+  ],
+  ["Track", "Follow status updates as your rider moves."],
+  [
+    "Share the code",
+    "Give the 6-digit code to your rider at the end to finish the trip.",
+  ],
+];
+
+const TRUST = [
   {
-    icon: "🚗",
-    label: "Book a Ride",
-    href: "/express/customer/book-ride",
-    color: "bg-[#ff2d2d]/10 border-[#ff2d2d]/20",
+    icon: "🔒",
+    title: "Money is held safely",
+    text: "We hold your payment until the trip is complete.",
   },
   {
-    icon: "📦",
-    label: "Send a Package",
-    href: "/express/customer/book-delivery",
-    color: "bg-blue-500/10 border-blue-500/20",
+    icon: "✅",
+    title: "Verified riders",
+    text: "Every rider is approved before taking trips.",
   },
   {
     icon: "📍",
-    label: "Track Order",
-    href: "/express/customer/track",
-    color: "bg-green-500/10 border-green-500/20",
-  },
-  {
-    icon: "🕐",
-    label: "History",
-    href: "/express/customer/history",
-    color: "bg-amber-500/10 border-amber-500/20",
-  },
-];
-
-const HOW_IT_WORKS = [
-  {
-    step: "1",
-    title: "Book a ride or delivery",
-    desc: "Enter the route and your fare. For rides, pick an online rider",
-  },
-  {
-    step: "2",
-    title: "Your rider confirms",
-    desc: "Rides are sent to the rider you chose. If they decline, pick another",
-  },
-  {
-    step: "3",
-    title: "Pay by bank transfer",
-    desc: "Send the exact fare to a one-time account we give you",
-  },
-  {
-    step: "4",
-    title: "Track your trip",
-    desc: "Follow status updates as your rider moves",
-  },
-  {
-    step: "5",
-    title: "Share the completion code",
-    desc: "Give the 6-digit code to the rider at the end to finish the trip",
+    title: "Live status",
+    text: "See every step from confirmation to drop-off.",
   },
 ];
 
 export default function CustomerHome() {
+  // null = still checking, then true / false
+  const [signedIn, setSignedIn] = useState<boolean | null>(null);
+  const [firstName, setFirstName] = useState("");
+  // null = loading
+  const [bookings, setBookings] = useState<Booking[] | null>(null);
+
+  useEffect(() => {
+    const token = getCustomerToken();
+    setSignedIn(!!token);
+    setFirstName((getCustomerUser()?.name ?? "").trim().split(" ")[0] ?? "");
+    if (!token) return;
+
+    let cancelled = false;
+    expressBookingApi
+      .listOrders(1, 6)
+      .then((res) => {
+        if (!cancelled) setBookings(res.data?.bookings ?? []);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        if (err instanceof ApiError && err.status === 401) setSignedIn(false);
+        setBookings([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const active = bookings?.find((b) => !FINISHED.includes(b.status));
+  const recent = (bookings ?? []).filter((b) => b !== active).slice(0, 3);
+  const activeInfo = active ? statusInfo(active) : null;
+
   return (
-    <div className="flex-1 overflow-y-auto px-4 lg:px-7 py-4 lg:py-6 flex flex-col gap-6">
-      {/* Hero */}
-      <div className="bg-gradient-to-br from-[#ff2d2d]/10 to-[#0f0f0f] border border-[#ff2d2d]/20 rounded-2xl p-6">
-        <p className="text-[11px] font-extrabold text-[#ff2d2d] tracking-widest mb-2">
+    <div className="flex-1 overflow-y-auto px-4 lg:px-7 py-5 lg:py-7 flex flex-col gap-6 max-w-5xl w-full mx-auto">
+      {/* Greeting */}
+      <div>
+        <p className="text-[11px] font-extrabold text-[#ff2d2d] tracking-widest mb-1.5">
           DEZENEXPRESS
         </p>
-        <h1 className="font-[var(--font-syne)] font-black text-[28px] lg:text-[36px] text-[#f0f0f0] leading-tight">
-          Rides & deliveries
-          <br />
-          you can trust
+        <h1 className="font-[var(--font-syne)] font-black text-[26px] lg:text-[34px] text-[#f0f0f0] leading-tight">
+          {signedIn && firstName ? `Hi, ${firstName} 👋` : "Where to today?"}
         </h1>
-        <p className="text-[13px] text-[#555] mt-2 mb-5 max-w-sm">
-          Pay by bank transfer. Verified riders. Live status updates.
+        <p className="text-[13px] text-[#666] mt-1">
+          Book a ride or send a package. Pay by bank transfer.
         </p>
-        <div className="flex gap-2 flex-wrap">
-          <Link
-            href="/express/customer/book-ride"
-            className="bg-[#ff2d2d] text-white text-[13px] font-bold px-5 py-2.5 rounded-xl no-underline hover:opacity-90 transition-opacity"
-          >
-            Book a Ride →
-          </Link>
-          <Link
-            href="/express/customer/book-delivery"
-            className="bg-[#1a1a1a] border border-[#2a2a2a] text-[#aaa] text-[13px] font-bold px-5 py-2.5 rounded-xl no-underline hover:border-[#333] transition-colors"
-          >
-            Send a Package →
-          </Link>
-        </div>
       </div>
 
-      {/* Quick actions */}
-      <div>
-        <p className="text-[11px] font-bold text-[#555] uppercase tracking-widest mb-3">
-          Quick Actions
-        </p>
-        <div className="grid grid-cols-4 gap-2">
-          {QUICK_ACTIONS.map((a) => (
-            <Link
-              key={a.label}
-              href={a.href}
-              className={`flex flex-col items-center gap-2 p-3 rounded-2xl border ${a.color} no-underline hover:opacity-80 transition-opacity`}
+      {/* Signed-out: one clear next step */}
+      {signedIn === false && (
+        <div className="flex items-center gap-3 rounded-2xl border border-[#222] bg-[#1a1a1a] p-4">
+          <div className="flex-1 min-w-0">
+            <p className="text-[13px] font-semibold text-[#e0e0e0]">
+              Sign in to book and track your trips
+            </p>
+            <p className="text-[11px] text-[#666]">
+              One Google sign-in. Your trips and receipts stay in one place.
+            </p>
+          </div>
+          <button
+            onClick={() => {
+              setReturnTo("/express/customer/book-ride");
+              startGoogleSignIn();
+            }}
+            className="shrink-0 cursor-pointer rounded-xl border-none bg-white px-4 py-2.5 text-[12px] font-bold text-[#1a1a1a] transition-opacity hover:opacity-90"
+          >
+            Sign in
+          </button>
+        </div>
+      )}
+
+      {/* Signed-in: pick up where you left off */}
+      {signedIn && bookings === null && (
+        <div className="h-[104px] animate-pulse rounded-2xl border border-[#222] bg-[#1a1a1a]" />
+      )}
+      {active && activeInfo && (
+        <Link
+          href={`/express/customer/track?booking=${encodeURIComponent(active.bookingRef)}`}
+          className="block rounded-2xl border border-[#ff2d2d]/30 bg-gradient-to-br from-[#ff2d2d]/10 to-[#141414] p-4 no-underline transition-colors hover:border-[#ff2d2d]/50"
+        >
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-[11px] font-bold uppercase tracking-widest text-[#ff2d2d]">
+              Your trip in progress
+            </p>
+            <span
+              className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${TONE[activeInfo.tone]}`}
             >
-              <span className="text-2xl">{a.icon}</span>
-              <p className="text-[10px] font-semibold text-[#aaa] text-center leading-tight">
-                {a.label}
+              {activeInfo.label}
+            </span>
+          </div>
+          <p className="mt-2 truncate text-[14px] font-medium text-[#e0e0e0]">
+            {active.pickupAddress?.address}{" "}
+            <span className="text-[#555]">→</span>{" "}
+            {active.dropoffAddress?.address}
+          </p>
+          <div className="mt-3 flex items-center justify-between">
+            <span className="text-[12px] capitalize text-[#777]">
+              {active.type} · {formatNGN(active.fareAmount)}
+            </span>
+            <span className="text-[12px] font-semibold text-[#ff2d2d]">
+              {activeInfo.needsPayment ? "Pay now →" : "Track →"}
+            </span>
+          </div>
+        </Link>
+      )}
+
+      {/* Primary actions */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <Link
+          href="/express/customer/book-ride"
+          className="group flex flex-col gap-2 rounded-2xl border border-[#ff2d2d]/25 bg-gradient-to-br from-[#ff2d2d]/10 to-[#141414] p-5 no-underline transition-all hover:-translate-y-0.5 hover:border-[#ff2d2d]/50"
+        >
+          <span className="text-4xl" aria-hidden="true">
+            🚗
+          </span>
+          <p className="font-[var(--font-syne)] text-[18px] font-bold text-[#f0f0f0]">
+            Book a ride
+          </p>
+          <p className="text-[12px] leading-relaxed text-[#777]">
+            Choose an online rider. They confirm, you pay, and you go.
+          </p>
+          <span className="mt-1 text-[13px] font-semibold text-[#ff2d2d]">
+            Book now{" "}
+            <span className="inline-block transition-transform group-hover:translate-x-1">
+              →
+            </span>
+          </span>
+        </Link>
+        <Link
+          href="/express/customer/book-delivery"
+          className="group flex flex-col gap-2 rounded-2xl border border-blue-500/25 bg-gradient-to-br from-blue-500/10 to-[#141414] p-5 no-underline transition-all hover:-translate-y-0.5 hover:border-blue-500/50"
+        >
+          <span className="text-4xl" aria-hidden="true">
+            📦
+          </span>
+          <p className="font-[var(--font-syne)] text-[18px] font-bold text-[#f0f0f0]">
+            Send a package
+          </p>
+          <p className="text-[12px] leading-relaxed text-[#777]">
+            Pickup and delivery for documents, parcels and small items.
+          </p>
+          <span className="mt-1 text-[13px] font-semibold text-blue-400">
+            Send now{" "}
+            <span className="inline-block transition-transform group-hover:translate-x-1">
+              →
+            </span>
+          </span>
+        </Link>
+      </div>
+
+      {/* Recent trips: rebook in one tap */}
+      {recent.length > 0 && (
+        <section>
+          <div className="mb-3 flex items-center justify-between">
+            <p className="text-[11px] font-bold uppercase tracking-widest text-[#555]">
+              Recent trips
+            </p>
+            <Link
+              href="/express/customer/history"
+              className="text-[12px] text-[#ff2d2d] no-underline hover:underline"
+            >
+              See all
+            </Link>
+          </div>
+          <div className="divide-y divide-[#1e1e1e] overflow-hidden rounded-2xl border border-[#222] bg-[#1a1a1a]">
+            {recent.map((b) => {
+              const info = statusInfo(b);
+              return (
+                <div key={b.id} className="flex items-center gap-3 px-4 py-3">
+                  <span className="text-xl shrink-0" aria-hidden="true">
+                    {b.type === "ride" ? "🚗" : "📦"}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[13px] text-[#e0e0e0]">
+                      {b.pickupAddress?.address} → {b.dropoffAddress?.address}
+                    </p>
+                    <p className="text-[11px] text-[#666]">
+                      {formatDate(b.createdAt)} · {formatNGN(b.fareAmount)}
+                    </p>
+                  </div>
+                  <span
+                    className={`hidden rounded-full px-2 py-0.5 text-[10px] font-semibold sm:inline ${TONE[info.tone]}`}
+                  >
+                    {info.label}
+                  </span>
+                  <Link
+                    href={
+                      b.type === "ride"
+                        ? "/express/customer/book-ride"
+                        : "/express/customer/book-delivery"
+                    }
+                    className="shrink-0 rounded-lg border border-[#2a2a2a] px-2.5 py-1 text-[11px] font-semibold text-[#aaa] no-underline transition-colors hover:border-[#444]"
+                  >
+                    Book again
+                  </Link>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* Why trust us */}
+      <section className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        {TRUST.map((t) => (
+          <div
+            key={t.title}
+            className="flex items-start gap-3 rounded-2xl border border-[#222] bg-[#1a1a1a] p-4"
+          >
+            <span className="text-xl shrink-0" aria-hidden="true">
+              {t.icon}
+            </span>
+            <div>
+              <p className="text-[13px] font-semibold text-[#e0e0e0]">
+                {t.title}
               </p>
-            </Link>
-          ))}
-        </div>
-      </div>
+              <p className="text-[11px] leading-relaxed text-[#666]">
+                {t.text}
+              </p>
+            </div>
+          </div>
+        ))}
+      </section>
 
-      {/* Vehicle types */}
-      <div>
-        <p className="text-[11px] font-bold text-[#555] uppercase tracking-widest mb-3">
-          Available Vehicle Types
-        </p>
-        <div className="grid grid-cols-3 gap-2">
-          {VEHICLE_TYPES.map((v) => (
-            <Link
-              key={v.value}
-              href="/express/customer/book-delivery"
-              className="flex items-center gap-2.5 px-3 py-3 bg-[#1a1a1a] border border-[#222] rounded-xl no-underline hover:border-[#333] transition-colors"
-            >
-              <span className="text-xl shrink-0">{v.icon}</span>
-              <div className="min-w-0">
-                <p className="text-[12px] font-semibold text-[#e0e0e0] truncate">
-                  {v.label}
-                </p>
-                <p className="text-[10px] text-[#555]">{v.maxKg}</p>
-              </div>
-            </Link>
-          ))}
-        </div>
-      </div>
-
-      {/* Escrow notice */}
-      <div className="bg-[#1a1a1a] border border-[#222] rounded-2xl p-5 flex items-start gap-3">
-        <span className="text-2xl shrink-0">🔒</span>
-        <div>
-          <p className="text-[13px] font-semibold text-[#e0e0e0] mb-1">
-            Pay by bank transfer
-          </p>
-          <p className="text-[12px] text-[#555]">
-            You pay the exact fare into a one-time bank account. Dezenmart holds
-            the money until the trip is complete, then pays the rider. If you
-            cancel a paid booking before a rider accepts, you are refunded.
-          </p>
-        </div>
-      </div>
-
-      {/* How it works */}
-      <div>
-        <p className="text-[11px] font-bold text-[#555] uppercase tracking-widest mb-3">
-          How It Works
-        </p>
-        <div className="bg-[#1a1a1a] border border-[#222] rounded-2xl divide-y divide-[#1e1e1e]">
-          {HOW_IT_WORKS.map((s) => (
-            <div key={s.step} className="flex items-start gap-4 px-5 py-4">
-              <div className="w-7 h-7 rounded-full bg-[#ff2d2d]/10 border border-[#ff2d2d]/30 flex items-center justify-center text-[12px] font-bold text-[#ff2d2d] shrink-0">
-                {s.step}
-              </div>
+      {/* How it works: tucked away until wanted */}
+      <details className="group rounded-2xl border border-[#222] bg-[#1a1a1a]">
+        <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-4 text-[13px] font-semibold text-[#e0e0e0] [&::-webkit-details-marker]:hidden">
+          How it works
+          <span
+            className="text-[#666] transition-transform group-open:rotate-180"
+            aria-hidden="true"
+          >
+            ⌄
+          </span>
+        </summary>
+        <ol className="divide-y divide-[#1e1e1e] border-t border-[#1e1e1e]">
+          {HOW_IT_WORKS.map(([title, desc], i) => (
+            <li key={title} className="flex items-start gap-4 px-5 py-3.5">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[#ff2d2d]/30 bg-[#ff2d2d]/10 text-[11px] font-bold text-[#ff2d2d]">
+                {i + 1}
+              </span>
               <div>
                 <p className="text-[13px] font-semibold text-[#e0e0e0]">
-                  {s.title}
+                  {title}
                 </p>
-                <p className="text-[11px] text-[#555]">{s.desc}</p>
+                <p className="text-[11px] text-[#666]">{desc}</p>
               </div>
-            </div>
+            </li>
           ))}
-        </div>
+        </ol>
+      </details>
+
+      {/* Other roles: present, but quiet */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <Link
+          href="/express/rider/auth"
+          className="flex items-center gap-3 rounded-2xl border border-[#222] bg-[#1a1a1a] p-4 no-underline transition-colors hover:border-[#333]"
+        >
+          <span className="text-2xl shrink-0" aria-hidden="true">
+            🏍
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-[13px] font-semibold text-[#e0e0e0]">
+              Ride with DezenExpress
+            </p>
+            <p className="text-[11px] text-[#666]">
+              Earn on every trip, withdraw to your bank.
+            </p>
+          </div>
+          <span className="text-[#555]" aria-hidden="true">
+            →
+          </span>
+        </Link>
+        <Link
+          href="/login"
+          className="flex items-center gap-3 rounded-2xl border border-[#222] bg-[#1a1a1a] p-4 no-underline transition-colors hover:border-[#333]"
+        >
+          <span className="text-2xl shrink-0" aria-hidden="true">
+            🚚
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-[13px] font-semibold text-[#e0e0e0]">
+              Logistics provider?
+            </p>
+            <p className="text-[11px] text-[#666]">
+              Sign in to your provider dashboard.
+            </p>
+          </div>
+          <span className="text-[#555]" aria-hidden="true">
+            →
+          </span>
+        </Link>
       </div>
 
-      {/* Rider CTA */}
-      <Link
-        href="/express/rider/auth"
-        className="flex items-center gap-4 p-4 bg-[#1a1a1a] border border-[#222] rounded-2xl no-underline hover:border-[#333] transition-colors"
-      >
-        <span className="text-3xl shrink-0">🏍</span>
-        <div className="flex-1">
-          <p className="text-[13px] font-semibold text-[#e0e0e0]">
-            Become a DezenExpress Rider
-          </p>
-          <p className="text-[11px] text-[#555]">
-            Earn on every trip and withdraw to your bank.
-          </p>
-        </div>
-        <span className="text-[#555] text-[18px]">→</span>
-      </Link>
-
-      {/* Logistics provider portal */}
-      <Link
-        href="/login"
-        className="flex items-center gap-4 p-4 bg-[#1a1a1a] border border-[#222] rounded-2xl no-underline hover:border-[#333] transition-colors"
-      >
-        <span className="text-3xl shrink-0">🚚</span>
-        <div className="flex-1">
-          <p className="text-[13px] font-semibold text-[#e0e0e0]">
-            Logistics provider?
-          </p>
-          <p className="text-[11px] text-[#555]">
-            Sign in to your provider dashboard
-          </p>
-        </div>
-        <span className="text-[#555] text-[18px]">→</span>
-      </Link>
+      <InstallPrompt />
     </div>
   );
 }
