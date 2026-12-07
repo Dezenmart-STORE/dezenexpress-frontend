@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import InstallPrompt from "@/components/pwa/InstallPrompt";
 
 type Stage = "splash" | "choose";
 
@@ -189,6 +190,8 @@ export default function SplashScreen() {
             </div>
           </section>
         )}
+
+        {choosing && <InstallPrompt />}
 
         {/* Footer branding */}
         <footer
