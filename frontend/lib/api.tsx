@@ -59,7 +59,7 @@ export interface Provider {
   name: string;
   email: string;
   phone: string;
-  walletAddress: string;
+  walletAddress?: string | null;
 
   // Bank and payout details
   bankName?: string;
@@ -330,11 +330,25 @@ export const locationsApi = {
 };
 
 export const banksApi = {
-  list: () =>
-    request<{
+  /** GET /vendors/banks?search=...&sort=name&order=asc */
+  list: (params?: {
+    search?: string;
+    sort?: "name" | "code";
+    order?: "asc" | "desc";
+  }) => {
+    const query = new URLSearchParams();
+
+    if (params?.search) query.set("search", params.search);
+    if (params?.sort) query.set("sort", params.sort);
+    if (params?.order) query.set("order", params.order);
+
+    const queryString = query.toString();
+
+    return request<{
       status: string;
       data: { banks: Bank[] };
-    }>("/vendors/banks"),
+    }>(`/vendors/banks${queryString ? `?${queryString}` : ""}`);
+  },
 
   resolve: (bankCode: string, accountNumber: string) =>
     request<{

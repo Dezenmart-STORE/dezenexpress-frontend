@@ -91,8 +91,11 @@ export default function OnboardingModal({
   const [bankCode, setBankCode] = useState("");
   const [bankAccountNumber, setBankAccountNumber] = useState("");
   const [bankAccountName, setBankAccountName] = useState("");
+
   const [banks, setBanks] = useState<{ code: string; name: string }[]>([]);
   const [banksLoading, setBanksLoading] = useState(true);
+  const [bankSearch, setBankSearch] = useState("");
+  const [bankSearchOpen, setBankSearchOpen] = useState(false);
 
   const [verifyingBank, setVerifyingBank] = useState(false);
   const [bankVerified, setBankVerified] = useState(false);
@@ -113,12 +116,38 @@ export default function OnboardingModal({
   }, []);
 
   useEffect(() => {
-    banksApi
-      .list()
-      .then((res) => setBanks(res.data.banks ?? []))
-      .catch(() => setError("Could not load banks. Please try again."))
-      .finally(() => setBanksLoading(false));
-  }, []);
+    let active = true;
+
+    const timeout = setTimeout(async () => {
+      setBanksLoading(true);
+
+      try {
+        const res = await banksApi.list({
+          search: bankSearch.trim(),
+          sort: "name",
+          order: "asc",
+        });
+
+        if (active) {
+          setBanks(res.data.banks ?? []);
+        }
+      } catch (err) {
+        console.error("Could not load banks:", err);
+
+        if (active) {
+          setBanks([]);
+          setError("Could not load banks. Please try again.");
+        }
+      } finally {
+        if (active) setBanksLoading(false);
+      }
+    }, 300);
+
+    return () => {
+      active = false;
+      clearTimeout(timeout);
+    };
+  }, [bankSearch]);
 
   const handleVerifyBank = async () => {
     setError(null);
@@ -350,33 +379,66 @@ export default function OnboardingModal({
                 </p>
 
                 <div className="flex flex-col gap-3">
-                  <div>
+                  <div className="relative">
                     <label className={labelClass}>Select Bank</label>
-                    <select
-                      value={bankCode}
-                      onChange={(e) => {
-                        const selectedBank = banks.find(
-                          (bank) => bank.code === e.target.value,
-                        );
 
-                        setBankCode(selectedBank?.code ?? "");
-                        setBankName(selectedBank?.name ?? "");
+                    <input
+                      type="text"
+                      value={bankSearch}
+                      onChange={(e) => {
+                        setBankSearch(e.target.value);
+                        setBankSearchOpen(true);
+                        setBankCode("");
+                        setBankName("");
                         setBankAccountName("");
                         setBankVerified(false);
                       }}
+                      onFocus={() => setBankSearchOpen(true)}
+                      placeholder="Search for your bank"
                       className={inputClass}
-                      disabled={banksLoading}
-                    >
-                      <option value="">
-                        {banksLoading ? "Loading banks..." : "Select your bank"}
-                      </option>
+                      autoComplete="off"
+                    />
 
-                      {banks.map((bank) => (
-                        <option key={bank.code} value={bank.code}>
-                          {bank.name}
-                        </option>
-                      ))}
-                    </select>
+                    {bankSearchOpen && (
+                      <>
+                        <button
+                          type="button"
+                          aria-label="Close bank results"
+                          className="fixed inset-0 z-10 cursor-default"
+                          onClick={() => setBankSearchOpen(false)}
+                        />
+
+                        <div className="absolute z-20 mt-1 w-full max-h-48 overflow-y-auto bg-[#181818] border border-[#333] rounded-lg shadow-xl">
+                          {banksLoading ? (
+                            <p className="px-3 py-3 text-xs text-[#888]">
+                              Searching banks...
+                            </p>
+                          ) : banks.length > 0 ? (
+                            banks.map((bank) => (
+                              <button
+                                key={bank.code}
+                                type="button"
+                                onClick={() => {
+                                  setBankCode(bank.code);
+                                  setBankName(bank.name);
+                                  setBankSearch(bank.name);
+                                  setBankSearchOpen(false);
+                                  setBankAccountName("");
+                                  setBankVerified(false);
+                                }}
+                                className="w-full text-left px-3 py-2.5 text-sm text-[#ddd] hover:bg-[#292929] transition-colors"
+                              >
+                                {bank.name}
+                              </button>
+                            ))
+                          ) : (
+                            <p className="px-3 py-3 text-xs text-[#888]">
+                              No banks found
+                            </p>
+                          )}
+                        </div>
+                      </>
+                    )}
                   </div>
 
                   <div>

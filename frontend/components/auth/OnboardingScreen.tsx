@@ -63,6 +63,10 @@ export default function OnboardingScreen() {
 
   const [banks, setBanks] = useState<Bank[]>([]);
   const [banksLoading, setBanksLoading] = useState(true);
+  const [bankSearch, setBankSearch] = useState("");
+  const [bankSearchOpen, setBankSearchOpen] = useState(false);
+  const [verifyingBank, setVerifyingBank] = useState(false);
+  const [bankVerified, setBankVerified] = useState(false);
 
   const [bankName, setBankName] = useState("");
   const [bankCode, setBankCode] = useState("");
@@ -82,6 +86,84 @@ export default function OnboardingScreen() {
       .catch(() => setStates(NIGERIAN_STATES));
   }, []);
 
+  useEffect(() => {
+    const loadBanks = async () => {
+      try {
+        const res = await banksApi.list({
+          sort: "name",
+          order: "asc",
+        });
+
+        setBanks(res.data.banks);
+      } catch (err) {
+        console.error("Failed to load banks:", err);
+        setBanks([]);
+      } finally {
+        setBanksLoading(false);
+      }
+    };
+
+    loadBanks();
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+
+    const timeout = setTimeout(async () => {
+      setBanksLoading(true);
+
+      try {
+        const res = await banksApi.list({
+          search: bankSearch.trim(),
+          sort: "name",
+          order: "asc",
+        });
+
+        if (active) {
+          setBanks(res.data.banks);
+        }
+      } catch (err) {
+        console.error("Failed to load banks:", err);
+        if (active) setBanks([]);
+      } finally {
+        if (active) setBanksLoading(false);
+      }
+    }, 300);
+
+    return () => {
+      active = false;
+      clearTimeout(timeout);
+    };
+  }, [bankSearch]);
+
+  const handleVerifyBank = async () => {
+    if (!bankCode) {
+      return setError("Please select your bank");
+    }
+
+    if (!/^\d{10}$/.test(bankAccountNumber)) {
+      return setError("Please enter a valid 10-digit account number");
+    }
+
+    setVerifyingBank(true);
+    setError(null);
+
+    try {
+      const res = await banksApi.resolve(bankCode, bankAccountNumber);
+
+      setBankAccountName(res.data.accountName);
+      setBankVerified(true);
+    } catch (err: unknown) {
+      setBankAccountName("");
+      setBankVerified(false);
+      setError(
+        err instanceof Error ? err.message : "Could not verify bank account",
+      );
+    } finally {
+      setVerifyingBank(false);
+    }
+  };
+
   const handleSubmit = async () => {
     if (!name.trim()) return setError("Business name is required");
     if (!phone) return setError("Phone number is required");
@@ -90,8 +172,8 @@ export default function OnboardingScreen() {
     if (!/^\d{10}$/.test(bankAccountNumber)) {
       return setError("Please enter a valid 10-digit bank account number");
     }
-    if (!bankAccountName.trim()) {
-      return setError("Bank account name is required");
+    if (!bankVerified || !bankAccountName.trim()) {
+      return setError("Please verify your bank account before continuing");
     }
 
     if (!coverageState) return setError("Please select a coverage state");
@@ -181,38 +263,59 @@ export default function OnboardingScreen() {
         />
 
         {/* Bank Selection */}
-        <div>
+        <div className="relative">
           <p className="text-[11px] font-medium text-[#555] uppercase tracking-wider mb-1.5">
             Bank Name
           </p>
 
-          <select
-            value={bankCode}
+          <input
+            type="text"
+            value={bankSearch}
             onChange={(e) => {
-              const selectedBank = banks.find(
-                (bank) => bank.code === e.target.value,
-              );
-
-              setBankCode(selectedBank?.code ?? "");
-              setBankName(selectedBank?.name ?? "");
+              setBankSearch(e.target.value);
+              setBankSearchOpen(true);
+              setBankCode("");
+              setBankName("");
+              setBankAccountName("");
+              setBankVerified(false);
             }}
-            disabled={banksLoading || banks.length === 0}
-            className="w-full bg-[#111] border border-[#2e2e2e] rounded-lg px-3 py-2.5 text-sm text-[#e0e0e0] focus:border-[#ff2d2d] focus:outline-none transition-colors disabled:opacity-50"
-          >
-            <option value="">
-              {banksLoading
-                ? "Loading banks..."
-                : banks.length === 0
-                  ? "Banks unavailable"
-                  : "Select your bank"}
-            </option>
+            onFocus={() => setBankSearchOpen(true)}
+            placeholder={
+              banksLoading ? "Loading banks..." : "Search for your bank"
+            }
+            disabled={banksLoading && banks.length === 0}
+            className="w-full bg-[#111] border border-[#2e2e2e] rounded-lg px-3 py-2.5 text-sm text-[#e0e0e0] focus:border-[#ff2d2d] focus:outline-none transition-colors"
+          />
 
-            {banks.map((bank) => (
-              <option key={bank.code} value={bank.code}>
-                {bank.name}
-              </option>
-            ))}
-          </select>
+          {bankSearchOpen && (
+            <div className="absolute z-20 mt-1 w-full max-h-48 overflow-y-auto bg-[#181818] border border-[#333] rounded-lg shadow-xl">
+              {banksLoading ? (
+                <p className="px-3 py-2 text-xs text-[#888]">
+                  Searching banks...
+                </p>
+              ) : banks.length > 0 ? (
+                banks.map((bank) => (
+                  <button
+                    key={bank.code}
+                    type="button"
+                    onClick={() => {
+                      setBankCode(bank.code);
+                      setBankName(bank.name);
+                      setBankSearch(bank.name);
+                      setBankSearchOpen(false);
+                      setBankAccountName("");
+                      setBankVerified(false);
+                    }}
+                    className="w-full text-left px-3 py-2.5 text-sm text-[#ddd] hover:bg-[#292929] transition-colors"
+                  >
+                    {bank.name}
+                  </button>
+                ))
+              ) : (
+                <p className="px-3 py-2 text-xs text-[#888]">No banks found</p>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Account Number */}
@@ -226,15 +329,30 @@ export default function OnboardingScreen() {
             inputMode="numeric"
             maxLength={10}
             value={bankAccountNumber}
-            onChange={(e) =>
-              setBankAccountNumber(e.target.value.replace(/\D/g, ""))
-            }
+            onChange={(e) => {
+              setBankAccountNumber(
+                e.target.value.replace(/\D/g, "").slice(0, 10),
+              );
+              setBankAccountName("");
+              setBankVerified(false);
+            }}
             placeholder="Enter 10-digit account number"
             className="w-full bg-[#111] border border-[#2e2e2e] rounded-lg px-3 py-2.5 text-sm text-[#e0e0e0] focus:border-[#ff2d2d] focus:outline-none transition-colors"
           />
+
+          <button
+            type="button"
+            onClick={handleVerifyBank}
+            disabled={
+              verifyingBank || !bankCode || !/^\d{10}$/.test(bankAccountNumber)
+            }
+            className="mt-2 px-4 py-2 bg-[#292929] text-white rounded-lg text-xs font-medium hover:bg-[#333] disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {verifyingBank ? "Verifying..." : "Verify Account"}
+          </button>
         </div>
 
-        {/* Account Name */}
+        {/* Verified Account Name */}
         <div>
           <p className="text-[11px] font-medium text-[#555] uppercase tracking-wider mb-1.5">
             Bank Account Name
@@ -243,10 +361,16 @@ export default function OnboardingScreen() {
           <input
             type="text"
             value={bankAccountName}
-            onChange={(e) => setBankAccountName(e.target.value)}
-            placeholder="Enter account holder's name"
-            className="w-full bg-[#111] border border-[#2e2e2e] rounded-lg px-3 py-2.5 text-sm text-[#e0e0e0] focus:border-[#ff2d2d] focus:outline-none transition-colors"
+            readOnly
+            placeholder="Verify your account to see the account name"
+            className="w-full bg-[#111] border border-[#2e2e2e] rounded-lg px-3 py-2.5 text-sm text-[#e0e0e0] focus:outline-none"
           />
+
+          {bankVerified && (
+            <p className="text-xs text-green-500 mt-1">
+              Account verified successfully
+            </p>
+          )}
         </div>
 
         <div>
@@ -281,7 +405,7 @@ export default function OnboardingScreen() {
 
         <button
           onClick={handleSubmit}
-          disabled={loading || banksLoading || banks.length === 0}
+          disabled={loading || verifyingBank || !bankVerified}
           className="w-full py-2.5 bg-[#ff2d2d] text-white rounded-xl text-[13px] font-semibold font-[var(--font-syne)] border-none cursor-pointer hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {loading ? "Completing setup..." : "Complete Setup →"}
