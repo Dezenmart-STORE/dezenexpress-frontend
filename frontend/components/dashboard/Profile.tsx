@@ -202,11 +202,15 @@ export default function ProfilePage() {
   // Editable fields
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const [walletAddress, setWalletAddress] = useState("");
   const [isActive, setIsActive] = useState(true);
   const [coverageAreas, setCoverageAreas] = useState<CoverageArea[]>([]);
 
   const [banks, setBanks] = useState<Bank[]>([]);
   const [banksLoading, setBanksLoading] = useState(false);
+
+  const [bankSearch, setBankSearch] = useState("");
+  const [bankSearchOpen, setBankSearchOpen] = useState(false);
 
   const [editingBank, setEditingBank] = useState(false);
   const [bankCode, setBankCode] = useState("");
@@ -221,6 +225,49 @@ export default function ProfilePage() {
   const isProfileIncomplete = provider && !provider.phone;
 
   useEffect(() => {
+    if (!editingBank || !bankSearchOpen || !bankSearch.trim()) {
+      setBanks([]);
+      setBanksLoading(false);
+      return;
+    }
+
+    let active = true;
+
+    const timer = setTimeout(async () => {
+      setBanksLoading(true);
+      setError(null);
+
+      try {
+        const res = await banksApi.list({
+          search: bankSearch.trim(),
+          sort: "name",
+          order: "asc",
+        });
+
+        if (active) {
+          setBanks(res.data.banks ?? []);
+        }
+      } catch (err: unknown) {
+        if (active) {
+          setBanks([]);
+          setError(
+            err instanceof Error
+              ? err.message
+              : "Unable to search banks. Please try again.",
+          );
+        }
+      } finally {
+        if (active) setBanksLoading(false);
+      }
+    }, 300);
+
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [editingBank, bankSearch, bankSearchOpen]);
+
+  useEffect(() => {
     Promise.all([profileApi.get(), locationsApi.getStates()])
       .then(([profileRes, statesRes]) => {
         const p = profileRes.data.provider;
@@ -228,6 +275,7 @@ export default function ProfilePage() {
         setProvider(p);
         setName(p.name ?? "");
         setPhone(p.phone ?? "");
+        setWalletAddress(p.walletAddress ?? "");
         setIsActive(p.isActive);
         setCoverageAreas(p.coverageAreas ?? []);
         setStates(statesRes.data.states);
@@ -283,6 +331,7 @@ export default function ProfilePage() {
       const res = await profileApi.update({
         name,
         phone,
+        walletAddress: walletAddress.trim() || null,
         isActive,
         coverageAreas,
       });
@@ -302,33 +351,21 @@ export default function ProfilePage() {
     }
   };
 
-  const handleEditBank = async () => {
+  const handleEditBank = () => {
     setError(null);
-    setBanksLoading(true);
 
-    try {
-      const res = await banksApi.list();
+    setBankCode(provider?.bankCode ?? "");
+    setBankName(provider?.bankName ?? "");
+    setBankSearch(provider?.bankName ?? "");
+    setBankAccountNumber("");
 
-      setBanks(res.data.banks ?? []);
+    setBanks([]);
+    setBankSearchOpen(false);
 
-      // Load the saved bank details
-      setBankCode(provider?.bankCode ?? "");
-      setBankName(provider?.bankName ?? "");
+    setVerifiedAccountName("");
+    setBankVerified(false);
 
-      // Never prefill a masked account number.
-      // The user must enter the full account number when changing details.
-      setBankAccountNumber("");
-
-      setEditingBank(true);
-    } catch (err: unknown) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Unable to load banks. Please try again.",
-      );
-    } finally {
-      setBanksLoading(false);
-    }
+    setEditingBank(true);
   };
 
   const handleSaveBank = async () => {
@@ -345,6 +382,7 @@ export default function ProfilePage() {
         bankCode,
         bankName,
         bankAccountNumber,
+        bankAccountName: verifiedAccountName,
       });
 
       const updated = res.data.provider;
@@ -607,9 +645,9 @@ export default function ProfilePage() {
               </Field>
               <Field label="Wallet Address (Optional)">
                 <TextInput
-                  value={provider?.walletAddress ?? "Not set"}
-                  onChange={() => {}}
-                  disabled
+                  value={walletAddress}
+                  onChange={setWalletAddress}
+                  placeholder="Enter your wallet address"
                 />
               </Field>
             </div>
@@ -728,28 +766,68 @@ export default function ProfilePage() {
               ) : (
                 <div className="flex flex-col gap-4">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <Field label="Select Bank">
-                      <select
-                        value={bankCode}
-                        onChange={(e) => {
-                          const selectedBank = banks.find(
-                            (bank) => bank.code === e.target.value,
-                          );
+                    <Field label="Search Bank">
+                      <div className="relative">
+                        <input
+                          type="text"
+                          value={bankSearch}
+                          placeholder="Type bank name..."
+                          onFocus={() => setBankSearchOpen(true)}
+                          onChange={(e) => {
+                            setBankSearch(e.target.value);
+                            setBankSearchOpen(true);
 
-                          setBankCode(selectedBank?.code ?? "");
-                          setBankName(selectedBank?.name ?? "");
-                          setVerifiedAccountName("");
-                          setBankVerified(false);
-                        }}
-                        className="w-full bg-[#111] border border-[#2e2e2e] rounded-lg px-3 py-2.5 text-sm text-[#e0e0e0] focus:border-[#ff2d2d] focus:outline-none"
-                      >
-                        <option value="">Select your bank</option>
-                        {banks.map((bank) => (
-                          <option key={bank.code} value={bank.code}>
-                            {bank.name}
-                          </option>
-                        ))}
-                      </select>
+                            // Require the user to select a bank again
+                            // if they change the search text.
+                            setBankCode("");
+                            setBankName("");
+
+                            setVerifiedAccountName("");
+                            setBankVerified(false);
+                          }}
+                          className="w-full bg-[#111] border border-[#2e2e2e] rounded-lg px-3 py-2.5 text-sm text-[#e0e0e0] focus:border-[#ff2d2d] focus:outline-none"
+                        />
+
+                        {bankSearchOpen && bankSearch.trim() && (
+                          <div className="absolute z-20 mt-1 w-full max-h-56 overflow-y-auto rounded-lg border border-[#2e2e2e] bg-[#171717] shadow-lg">
+                            {banksLoading ? (
+                              <p className="px-3 py-3 text-sm text-gray-400">
+                                Searching banks...
+                              </p>
+                            ) : banks.length > 0 ? (
+                              banks.map((bank) => (
+                                <button
+                                  key={bank.code}
+                                  type="button"
+                                  onClick={() => {
+                                    setBankCode(bank.code);
+                                    setBankName(bank.name);
+                                    setBankSearch(bank.name);
+                                    setBankSearchOpen(false);
+                                    setBanks([]);
+
+                                    setVerifiedAccountName("");
+                                    setBankVerified(false);
+                                  }}
+                                  className="w-full px-3 py-3 text-left text-sm text-[#e0e0e0] hover:bg-[#252525]"
+                                >
+                                  {bank.name}
+                                </button>
+                              ))
+                            ) : (
+                              <p className="px-3 py-3 text-sm text-gray-400">
+                                No banks found.
+                              </p>
+                            )}
+                          </div>
+                        )}
+                      </div>
+
+                      {bankCode && bankName && (
+                        <p className="mt-2 text-xs text-green-400">
+                          Selected: {bankName}
+                        </p>
+                      )}
                     </Field>
 
                     <Field label="Account Number">
@@ -759,11 +837,13 @@ export default function ProfilePage() {
                         autoComplete="off"
                         maxLength={10}
                         value={bankAccountNumber}
-                        onChange={(e) =>
+                        onChange={(e) => {
                           setBankAccountNumber(
                             e.target.value.replace(/\D/g, "").slice(0, 10),
-                          )
-                        }
+                          );
+                          setVerifiedAccountName("");
+                          setBankVerified(false);
+                        }}
                         placeholder="Enter 10-digit account number"
                         className="w-full bg-[#111] border border-[#2e2e2e] rounded-lg px-3 py-2.5 text-sm text-[#e0e0e0] focus:border-[#ff2d2d] focus:outline-none"
                       />
@@ -818,6 +898,14 @@ export default function ProfilePage() {
                       onClick={() => {
                         setEditingBank(false);
                         setBankAccountNumber("");
+                        setBankSearch("");
+                        setBankSearchOpen(false);
+                        setBanks([]);
+                        setBankCode("");
+                        setBankName("");
+                        setVerifiedAccountName("");
+                        setBankVerified(false);
+                        setError(null);
                       }}
                       disabled={bankSaving}
                       className="px-4 py-2.5 bg-[#222] text-[#aaa] rounded-lg text-[12px] font-medium border border-[#333] cursor-pointer disabled:opacity-50"
