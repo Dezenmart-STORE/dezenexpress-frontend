@@ -38,6 +38,7 @@ export default function PayoutSection({ refreshKey }: { refreshKey: number }) {
   const [banksLoading, setBanksLoading] = useState(false);
   const [banksError, setBanksError] = useState<string | null>(null);
   const [bankCode, setBankCode] = useState("");
+  const [bankSearch, setBankSearch] = useState("");
   const [accountNumber, setAccountNumber] = useState("");
   const [password, setPassword] = useState("");
   const [saving, setSaving] = useState(false);
@@ -74,15 +75,18 @@ export default function PayoutSection({ refreshKey }: { refreshKey: number }) {
     }
   }, []);
 
-  const loadBanks = useCallback(async () => {
+  const loadBanks = useCallback(async (search = "") => {
     setBanksLoading(true);
     setBanksError(null);
+
     try {
-      const res = await riderApi.getBanks();
-      const list = [...(res.data?.banks ?? [])].sort((a, b) =>
-        a.name.localeCompare(b.name),
-      );
-      setBanks(list);
+      const res = await riderApi.getBanks({
+        search,
+        sort: "name",
+        order: "asc",
+      });
+
+      setBanks(res.data?.banks ?? []);
     } catch {
       setBanksError("Couldn't load the bank list. Try again shortly.");
     } finally {
@@ -99,8 +103,14 @@ export default function PayoutSection({ refreshKey }: { refreshKey: number }) {
   }, [loadWithdrawals, refreshKey]);
 
   useEffect(() => {
-    if (editing && banks.length === 0) loadBanks();
-  }, [editing, banks.length, loadBanks]);
+    if (!editing) return;
+
+    const timer = setTimeout(() => {
+      loadBanks(bankSearch.trim());
+    }, 300);
+
+    return () => clearTimeout(timer);
+  }, [editing, bankSearch, loadBanks]);
 
   // ── verify bank account before saving ──
   const verifyAccount = async () => {
@@ -251,17 +261,73 @@ export default function PayoutSection({ refreshKey }: { refreshKey: number }) {
         ) : (
           <div className="flex flex-col gap-3">
             {banksError ? (
-              <div className="flex items-center justify-between gap-2 px-3 py-2.5 bg-amber-500/10 border border-amber-500/20 rounded-xl text-[12px] text-amber-400">
-                <span className="flex items-center gap-2">
-                  <AlertTriangleIcon size={13} color="currentColor" />
-                  {banksError}
-                </span>
-                <button
-                  onClick={loadBanks}
-                  className="text-[12px] text-amber-300 bg-transparent border-none cursor-pointer underline"
-                >
-                  Retry
-                </button>
+              <div className="flex flex-col gap-2">
+                <input
+                  type="text"
+                  value={bankSearch}
+                  onChange={(e) => {
+                    setBankSearch(e.target.value);
+                    setBankCode("");
+                    setVerifiedAccountName("");
+                    setVerifyError("");
+                    setError(null);
+                  }}
+                  placeholder="Search for your bank..."
+                  disabled={verifying || saving}
+                  className={inputCls}
+                />
+
+                {!bankCode && (
+                  <div className="max-h-48 overflow-y-auto bg-[#111] border border-[#2e2e2e] rounded-xl">
+                    {banksError ? (
+                      <div className="p-3 flex items-center justify-between gap-2">
+                        <span className="text-[12px] text-amber-400">
+                          {banksError}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => loadBanks(bankSearch.trim())}
+                          className="text-[12px] text-amber-300 bg-transparent border-none cursor-pointer underline"
+                        >
+                          Retry
+                        </button>
+                      </div>
+                    ) : banksLoading ? (
+                      <p className="text-[12px] text-[#777] p-3">
+                        Searching banks...
+                      </p>
+                    ) : banks.length === 0 ? (
+                      <p className="text-[12px] text-[#777] p-3">
+                        {bankSearch.trim()
+                          ? "No matching banks found."
+                          : "Type to search for your bank."}
+                      </p>
+                    ) : (
+                      banks.map((bank) => (
+                        <button
+                          key={bank.code}
+                          type="button"
+                          onClick={() => {
+                            setBankCode(bank.code);
+                            setBankSearch(bank.name);
+                            setVerifiedAccountName("");
+                            setVerifyError("");
+                            setError(null);
+                          }}
+                          className="w-full text-left px-4 py-3 text-[13px] text-[#e0e0e0] bg-transparent border-none border-b border-[#222] cursor-pointer hover:bg-[#222]"
+                        >
+                          {bank.name}
+                        </button>
+                      ))
+                    )}
+                  </div>
+                )}
+
+                {bankCode && (
+                  <p className="text-[11px] text-green-400">
+                    Selected bank: {bankSearch}
+                  </p>
+                )}
               </div>
             ) : (
               <select
@@ -375,6 +441,7 @@ export default function PayoutSection({ refreshKey }: { refreshKey: number }) {
                   setError(null);
                   setPassword("");
                   setBankCode("");
+                  setBankSearch("");
                   setAccountNumber("");
                   setVerifiedAccountName("");
                   setVerifyError("");
