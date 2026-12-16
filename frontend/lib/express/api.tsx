@@ -735,20 +735,35 @@ export const riderApi = {
     }),
 
   /** GET /express/rider/banks */
-  getBanks: () =>
-    request<{
+  getBanks: (params?: {
+    search?: string;
+    sort?: "name" | "code";
+    order?: "asc" | "desc";
+  }) => {
+    const query = new URLSearchParams();
+
+    if (params?.search) query.set("search", params.search);
+    if (params?.sort) query.set("sort", params.sort);
+    if (params?.order) query.set("order", params.order);
+
+    const queryString = query.toString();
+
+    return request<{
       status: string;
       data: { banks: { code: string; name: string }[] };
-    }>("/express/rider/banks", { auth: "rider" }),
+    }>(`/express/rider/banks${queryString ? `?${queryString}` : ""}`, {
+      auth: "rider",
+    });
+  },
 
-  /** POST /vendors/banks/resolve — verify bank account */
+  /** POST /express/rider/payout-account/verify */
   resolveBankAccount: (body: { bankCode: string; accountNumber: string }) =>
     request<{
       status: string;
       data: {
         accountName: string;
       };
-    }>("/vendors/banks/resolve", {
+    }>("/express/rider/payout-account/verify", {
       method: "POST",
       body,
       auth: "rider",
