@@ -336,6 +336,15 @@ export default function RiderEarnings() {
                       className="w-full bg-[#111] border border-[#2e2e2e] rounded-lg px-3 py-2.5 text-sm text-[#e0e0e0] focus:border-[#ff2d2d] focus:outline-none"
                     />
                   </div>
+
+                  <div className="flex items-start gap-2.5 bg-amber-500/10 border border-amber-500/20 rounded-xl px-4 py-3">
+                    <AlertTriangleIcon size={16} color="#f59e0b" />
+                    <p className="text-[12px] text-amber-400 leading-relaxed">
+                      <strong>Withdrawal Fee:</strong> A ₦100 charge applies to
+                      every withdrawal. Please take note before proceeding.
+                    </p>
+                  </div>
+
                   <div className="bg-[#111] border border-[#2a2a2a] rounded-xl px-4 py-3">
                     <p className="text-[11px] text-[#555]">
                       Paid to your registered bank account on file. Processing
