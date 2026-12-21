@@ -18,11 +18,42 @@ const securityHeaders = [
   },
 ];
 
+// Screens that need a sign-in (or only process a redirect): never show these in Google.
+const PRIVATE_PATHS = [
+  "/admin",
+  "/auth/:path*",
+  "/chats",
+  "/dashboard",
+  "/deliveries",
+  "/express/customer/book-delivery",
+  "/express/customer/book-ride",
+  "/express/customer/history",
+  "/express/customer/track",
+  "/express/customer/wallet",
+  "/express/rider/:path*",
+  "/forget_password",
+  "/google/callback",
+  "/login",
+  "/notifications",
+  "/onboarding",
+  "/orderpage",
+  "/pricing",
+  "/profile",
+  "/set_password",
+  "/sign_up",
+  "/verify_code",
+  "/wallet",
+];
+
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
+      ...PRIVATE_PATHS.map((source) => ({
+        source,
+        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+      })),
       {
         // The service worker must always be fetched fresh so updates reach phones quickly.
         source: "/sw.js",
