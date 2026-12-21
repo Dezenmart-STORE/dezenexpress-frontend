@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import InstallPrompt from "@/components/pwa/InstallPrompt";
+import { CarIcon, MotorbikeIcon, TruckIcon } from "@/components/Icons";
 
 type Stage = "splash" | "choose";
 
@@ -44,7 +45,7 @@ export default function SplashScreen() {
   const roles = [
     {
       key: "customer",
-      emoji: "🚗",
+      Icon: CarIcon,
       title: "Customer",
       text: "Book a ride or send a package and pay by bank transfer.",
       cta: "Book a ride",
@@ -53,7 +54,7 @@ export default function SplashScreen() {
     },
     {
       key: "rider",
-      emoji: "🏍",
+      Icon: MotorbikeIcon,
       title: "Rider",
       text: "Take paid trips and deliveries, then withdraw your earnings.",
       cta: signedIn.rider ? "Open rider app" : "Rider sign in",
@@ -62,7 +63,7 @@ export default function SplashScreen() {
     },
     {
       key: "provider",
-      emoji: "🚚",
+      Icon: TruckIcon,
       title: "Logistics provider",
       text: "Manage delivery orders, your pricing and your wallet.",
       cta: signedIn.provider ? "Open dashboard" : "Provider sign in",
@@ -127,6 +128,13 @@ export default function SplashScreen() {
             Rides <span className="px-1 text-[#ff3038]">·</span> Deliveries
           </p>
 
+          {/* Plain-text description for search engines and screen readers */}
+          <p className="sr-only">
+            DezenExpress lets you book a ride or send a package, pay by bank
+            transfer and follow your trip live. Riders and logistics providers
+            can sign in from the same home screen.
+          </p>
+
           {/* Loading indicator (splash only) */}
           {!choosing && (
             <div role="status" className="mt-12 flex items-center gap-2">
@@ -170,8 +178,11 @@ export default function SplashScreen() {
                       Signed in
                     </span>
                   )}
-                  <span className="text-4xl" aria-hidden="true">
-                    {r.emoji}
+                  <span
+                    aria-hidden="true"
+                    className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#ff3038]/10 text-[#ff3038]"
+                  >
+                    <r.Icon size={30} color="currentColor" />
                   </span>
                   <div>
                     <p className="font-[var(--font-syne)] text-[18px] font-bold text-white">

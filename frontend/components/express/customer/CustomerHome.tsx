@@ -10,6 +10,15 @@ import {
   setReturnTo,
 } from "@/lib/express/customerAuth";
 import InstallPrompt from "@/components/pwa/InstallPrompt";
+import {
+  CarIcon,
+  PackageIcon,
+  ShieldCheckIcon,
+  BadgeCheckIcon,
+  RouteIcon,
+  MotorbikeIcon,
+  TruckIcon,
+} from "@/components/Icons";
 
 const FINISHED = ["completed", "cancelled"];
 
@@ -108,17 +117,17 @@ const HOW_IT_WORKS = [
 
 const TRUST = [
   {
-    icon: "🔒",
+    Icon: ShieldCheckIcon,
     title: "Money is held safely",
     text: "We hold your payment until the trip is complete.",
   },
   {
-    icon: "✅",
+    Icon: BadgeCheckIcon,
     title: "Verified riders",
     text: "Every rider is approved before taking trips.",
   },
   {
-    icon: "📍",
+    Icon: RouteIcon,
     title: "Live status",
     text: "See every step from confirmation to drop-off.",
   },
@@ -236,8 +245,11 @@ export default function CustomerHome() {
           href="/express/customer/book-ride"
           className="group flex flex-col gap-2 rounded-2xl border border-[#ff2d2d]/25 bg-gradient-to-br from-[#ff2d2d]/10 to-[#141414] p-5 no-underline transition-all hover:-translate-y-0.5 hover:border-[#ff2d2d]/50"
         >
-          <span className="text-4xl" aria-hidden="true">
-            🚗
+          <span
+            aria-hidden="true"
+            className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#ff2d2d]/15 text-[#ff2d2d]"
+          >
+            <CarIcon size={26} color="currentColor" />
           </span>
           <p className="font-[var(--font-syne)] text-[18px] font-bold text-[#f0f0f0]">
             Book a ride
@@ -256,8 +268,11 @@ export default function CustomerHome() {
           href="/express/customer/book-delivery"
           className="group flex flex-col gap-2 rounded-2xl border border-blue-500/25 bg-gradient-to-br from-blue-500/10 to-[#141414] p-5 no-underline transition-all hover:-translate-y-0.5 hover:border-blue-500/50"
         >
-          <span className="text-4xl" aria-hidden="true">
-            📦
+          <span
+            aria-hidden="true"
+            className="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-500/15 text-blue-400"
+          >
+            <PackageIcon size={26} color="currentColor" />
           </span>
           <p className="font-[var(--font-syne)] text-[18px] font-bold text-[#f0f0f0]">
             Send a package
@@ -293,8 +308,12 @@ export default function CustomerHome() {
               const info = statusInfo(b);
               return (
                 <div key={b.id} className="flex items-center gap-3 px-4 py-3">
-                  <span className="text-xl shrink-0" aria-hidden="true">
-                    {b.type === "ride" ? "🚗" : "📦"}
+                  <span aria-hidden="true" className="shrink-0 text-[#888]">
+                    {b.type === "ride" ? (
+                      <CarIcon size={20} color="currentColor" />
+                    ) : (
+                      <PackageIcon size={20} color="currentColor" />
+                    )}
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[13px] text-[#e0e0e0]">
@@ -333,8 +352,11 @@ export default function CustomerHome() {
             key={t.title}
             className="flex items-start gap-3 rounded-2xl border border-[#222] bg-[#1a1a1a] p-4"
           >
-            <span className="text-xl shrink-0" aria-hidden="true">
-              {t.icon}
+            <span
+              aria-hidden="true"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#ff2d2d]/10 text-[#ff2d2d]"
+            >
+              <t.Icon size={18} color="currentColor" />
             </span>
             <div>
               <p className="text-[13px] font-semibold text-[#e0e0e0]">
@@ -382,8 +404,11 @@ export default function CustomerHome() {
           href="/express/rider/auth"
           className="flex items-center gap-3 rounded-2xl border border-[#222] bg-[#1a1a1a] p-4 no-underline transition-colors hover:border-[#333]"
         >
-          <span className="text-2xl shrink-0" aria-hidden="true">
-            🏍
+          <span
+            aria-hidden="true"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#222] text-[#aaa]"
+          >
+            <MotorbikeIcon size={22} color="currentColor" />
           </span>
           <div className="min-w-0 flex-1">
             <p className="text-[13px] font-semibold text-[#e0e0e0]">
@@ -401,8 +426,11 @@ export default function CustomerHome() {
           href="/login"
           className="flex items-center gap-3 rounded-2xl border border-[#222] bg-[#1a1a1a] p-4 no-underline transition-colors hover:border-[#333]"
         >
-          <span className="text-2xl shrink-0" aria-hidden="true">
-            🚚
+          <span
+            aria-hidden="true"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#222] text-[#aaa]"
+          >
+            <TruckIcon size={22} color="currentColor" />
           </span>
           <div className="min-w-0 flex-1">
             <p className="text-[13px] font-semibold text-[#e0e0e0]">

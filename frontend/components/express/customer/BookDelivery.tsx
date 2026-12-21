@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, type ComponentType } from "react";
 import { useRouter } from "next/navigation";
 import {
   expressBookingApi,
@@ -11,7 +11,13 @@ import { useCustomerProfile } from "@/lib/hooks/useCustomerProfile";
 import RiderCard from "../shared/RiderCard";
 import RoutePicker from "../shared/RoutePicker";
 import { Place, toBookingAddress } from "@/lib/express/geo";
-import { AlertTriangleIcon, RefreshIcon } from "@/components/Icons";
+import {
+  AlertTriangleIcon,
+  RefreshIcon,
+  FileTextIcon,
+  PackageIcon,
+  BoxIcon,
+} from "@/components/Icons";
 
 type Step = "package" | "people" | "rider";
 type Size = "small" | "medium" | "large";
@@ -20,21 +26,26 @@ const PACKAGE_SIZES: {
   value: Size;
   label: string;
   desc: string;
-  icon: string;
+  Icon: ComponentType<{ size?: number; color?: string }>;
 }[] = [
   {
     value: "small",
     label: "Small",
     desc: "Documents, phone, small items",
-    icon: "📄",
+    Icon: FileTextIcon,
   },
   {
     value: "medium",
     label: "Medium",
     desc: "Shoes, clothes, small box",
-    icon: "📦",
+    Icon: PackageIcon,
   },
-  { value: "large", label: "Large", desc: "Large box, appliance", icon: "🗃" },
+  {
+    value: "large",
+    label: "Large",
+    desc: "Large box, appliance",
+    Icon: BoxIcon,
+  },
 ];
 
 const inputCls =
@@ -259,7 +270,10 @@ export default function BookDelivery() {
                   className={`flex flex-col items-center gap-1 p-3 rounded-xl border text-center cursor-pointer transition-all
                     ${packageSize === s.value ? "border-[#ff2d2d] bg-[#ff2d2d]/5" : "border-[#222] bg-[#1a1a1a] hover:border-[#333]"}`}
                 >
-                  <span className="text-xl">{s.icon}</span>
+                  <s.Icon
+                    size={24}
+                    color={packageSize === s.value ? "#ff2d2d" : "#888"}
+                  />
                   <p className="text-[12px] font-semibold text-[#e0e0e0]">
                     {s.label}
                   </p>

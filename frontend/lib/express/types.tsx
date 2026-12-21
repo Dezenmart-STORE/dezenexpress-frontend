@@ -2,13 +2,7 @@
 
 export type UserRole = "customer" | "rider";
 export type ServiceType = "ride" | "delivery";
-export type VehicleType =
-  | "bicycle"
-  | "motorcycle"
-  | "tricycle"
-  | "car"
-  | "van"
-  | "truck";
+export type VehicleType = "bike" | "bicycle" | "car" | "van" | "truck";
 export type RequestStatus =
   | "requested"
   | "riders_displayed"
@@ -112,55 +106,13 @@ export interface Transaction {
 }
 
 // ─── Mock data ────────────────────────────────────────────────────────────────
-export const VEHICLE_TYPES: {
-  value: VehicleType;
-  label: string;
-  icon: string;
-  desc: string;
-  maxKg: string;
-}[] = [
-  {
-    value: "bicycle",
-    label: "Bicycle",
-    icon: "🚲",
-    desc: "Eco-friendly, short distances",
-    maxKg: "5kg",
-  },
-  {
-    value: "motorcycle",
-    label: "Motorcycle",
-    icon: "🏍",
-    desc: "Fast, city deliveries",
-    maxKg: "10kg",
-  },
-  {
-    value: "tricycle",
-    label: "Tricycle",
-    icon: "🛺",
-    desc: "Good for packages",
-    maxKg: "15kg",
-  },
-  {
-    value: "car",
-    label: "Car",
-    icon: "🚗",
-    desc: "Comfortable rides & deliveries",
-    maxKg: "25kg",
-  },
-  {
-    value: "van",
-    label: "Van",
-    icon: "🚐",
-    desc: "Larger packages",
-    maxKg: "100kg",
-  },
-  {
-    value: "truck",
-    label: "Truck",
-    icon: "🚛",
-    desc: "Heavy or bulk deliveries",
-    maxKg: "500kg",
-  },
+// The five vehicle types the backend accepts (bike | bicycle | car | van | truck).
+export const VEHICLE_TYPES: { value: VehicleType; label: string }[] = [
+  { value: "bike", label: "Motorbike" },
+  { value: "bicycle", label: "Bicycle" },
+  { value: "car", label: "Car" },
+  { value: "van", label: "Van" },
+  { value: "truck", label: "Truck" },
 ];
 
 export const RIDER_PERCENTAGE = 0.85;
@@ -170,7 +122,7 @@ export const MOCK_RIDERS: RiderProfile[] = [
   {
     id: "r1",
     name: "Emeka Obi",
-    vehicleType: "motorcycle",
+    vehicleType: "bike",
     vehiclePlate: "LAG-234-KA",
     rating: 4.8,
     totalTrips: 312,
@@ -180,7 +132,7 @@ export const MOCK_RIDERS: RiderProfile[] = [
     priceEstimate: 1500,
     operatingRules: {
       serviceTypes: ["ride", "delivery"],
-      vehicleType: "motorcycle",
+      vehicleType: "bike",
       operatingAreas: ["Ikeja", "Yaba", "Surulere"],
       maxDistance: 20,
       availability: {

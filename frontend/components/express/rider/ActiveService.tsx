@@ -207,8 +207,9 @@ function JobCard({
                 {job.pickupAddress?.address}
               </p>
               {job.pickupAddress?.label && (
-                <p className="text-[11px] text-amber-400">
-                  📍 {job.pickupAddress.label}
+                <p className="flex items-center gap-1 text-[11px] text-amber-400">
+                  <MapPinIcon size={11} color="currentColor" />{" "}
+                  {job.pickupAddress.label}
                 </p>
               )}
             </div>
@@ -223,8 +224,9 @@ function JobCard({
                 {job.dropoffAddress?.address}
               </p>
               {job.dropoffAddress?.label && (
-                <p className="text-[11px] text-amber-400">
-                  📍 {job.dropoffAddress.label}
+                <p className="flex items-center gap-1 text-[11px] text-amber-400">
+                  <MapPinIcon size={11} color="currentColor" />{" "}
+                  {job.dropoffAddress.label}
                 </p>
               )}
             </div>

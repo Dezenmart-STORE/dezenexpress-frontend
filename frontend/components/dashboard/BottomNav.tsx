@@ -17,9 +17,8 @@ import {
   ShieldIcon,
   XIcon,
   ChevronRightIcon,
-  TruckIcon,
-  MapPinIcon,
   LogOutIcon,
+  CarIcon,
 } from "@/components/Icons";
 
 /* ── More drawer ─────────────────────────────────────────────────────────── */
@@ -31,12 +30,12 @@ const moreItems = [
   {
     href: "/express/customer/book-ride",
     label: "Book a Ride",
-    Icon: TruckIcon,
+    Icon: CarIcon,
   },
   {
     href: "/express/customer/book-delivery",
     label: "Delivery",
-    Icon: MapPinIcon,
+    Icon: PackageIcon,
   },
 ];
 

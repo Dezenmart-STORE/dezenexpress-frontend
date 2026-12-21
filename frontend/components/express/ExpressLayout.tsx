@@ -9,13 +9,15 @@ import { clearCustomerToken } from "@/lib/express/customerAuth";
 import {
   HomeIcon,
   PackageIcon,
-  TruckIcon,
   WalletIcon,
   UserIcon,
   ClockIcon,
   MapPinIcon,
   LogOutIcon,
   ShieldIcon,
+  CarIcon,
+  InboxIcon,
+  NavigationIcon,
 } from "@/components/Icons";
 
 type NavItem = {
@@ -32,7 +34,7 @@ const CUSTOMER_NAV: NavItem[] = [
     href: "/express/customer/book-ride",
     label: "Book Ride",
     shortLabel: "Ride",
-    Icon: TruckIcon,
+    Icon: CarIcon,
   },
   {
     href: "/express/customer/book-delivery",
@@ -46,8 +48,8 @@ const CUSTOMER_NAV: NavItem[] = [
 
 const RIDER_NAV: NavItem[] = [
   { href: "/express/rider", label: "Dashboard", Icon: HomeIcon },
-  { href: "/express/rider/requests", label: "Requests", Icon: PackageIcon },
-  { href: "/express/rider/active", label: "Active", Icon: TruckIcon },
+  { href: "/express/rider/requests", label: "Requests", Icon: InboxIcon },
+  { href: "/express/rider/active", label: "Active", Icon: NavigationIcon },
   { href: "/express/rider/earnings", label: "Earnings", Icon: WalletIcon },
   { href: "/express/rider/profile", label: "Profile", Icon: UserIcon },
 ];

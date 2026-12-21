@@ -14,6 +14,7 @@ import {
   getRoute,
   haversineKm,
 } from "@/lib/express/geo";
+import { LocateFixedIcon, RouteIcon } from "@/components/Icons";
 
 type Which = "pickup" | "dropoff";
 
@@ -216,9 +217,10 @@ function LocationField({
           type="button"
           onClick={useMyLocation}
           disabled={locating}
-          className="px-2.5 py-1 bg-[#1a1a1a] border border-[#2a2a2a] rounded-lg text-[11px] text-[#aaa] cursor-pointer hover:border-[#444] disabled:opacity-40"
+          className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-[#1a1a1a] border border-[#2a2a2a] rounded-lg text-[11px] text-[#aaa] cursor-pointer hover:border-[#444] disabled:opacity-40"
         >
-          {locating ? "Locating…" : "📍 Use my location"}
+          <LocateFixedIcon size={12} color="currentColor" />
+          {locating ? "Locating…" : "Use my location"}
         </button>
         <button
           type="button"
@@ -397,7 +399,7 @@ export default function RoutePicker({
 
       {distance && (
         <div className="flex items-center gap-2 px-3 py-2 bg-[#111] border border-[#2a2a2a] rounded-xl text-[12px] text-[#aaa]">
-          🛣{" "}
+          <RouteIcon size={14} color="#ff3038" className="shrink-0" />
           <span>
             {distance.estimated ? "About " : ""}
             <strong className="text-[#e0e0e0]">{distance.km} km</strong>

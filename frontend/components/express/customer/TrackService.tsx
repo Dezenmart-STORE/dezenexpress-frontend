@@ -21,6 +21,7 @@ import {
   PackageIcon,
   AlertTriangleIcon,
   RefreshIcon,
+  StarIcon,
 } from "@/components/Icons";
 
 const FINISHED = ["completed", "cancelled"];
@@ -433,7 +434,16 @@ export default function TrackService() {
                   {rider.name}
                 </p>
                 <p className="text-[11px] text-[#555] capitalize">
-                  {rider.rating ? `⭐ ${rider.rating} · ` : ""}
+                  {rider.rating ? (
+                    <>
+                      <StarIcon
+                        size={11}
+                        color="#f59e0b"
+                        className="mr-0.5 inline -mt-0.5"
+                      />
+                      {rider.rating} ·{" "}
+                    </>
+                  ) : null}
                   {rider.vehicleType}
                   {rider.vehiclePlateNumber
                     ? ` · ${rider.vehiclePlateNumber}`
@@ -507,8 +517,9 @@ export default function TrackService() {
                   {selected.pickupAddress?.address}
                 </p>
                 {selected.pickupAddress?.label && (
-                  <p className="text-[11px] text-[#777]">
-                    📍 {selected.pickupAddress.label}
+                  <p className="flex items-center gap-1 text-[11px] text-[#777]">
+                    <MapPinIcon size={11} color="currentColor" />{" "}
+                    {selected.pickupAddress.label}
                   </p>
                 )}
               </div>
@@ -527,8 +538,9 @@ export default function TrackService() {
                   {selected.dropoffAddress?.address}
                 </p>
                 {selected.dropoffAddress?.label && (
-                  <p className="text-[11px] text-[#777]">
-                    📍 {selected.dropoffAddress.label}
+                  <p className="flex items-center gap-1 text-[11px] text-[#777]">
+                    <MapPinIcon size={11} color="currentColor" />{" "}
+                    {selected.dropoffAddress.label}
                   </p>
                 )}
               </div>
