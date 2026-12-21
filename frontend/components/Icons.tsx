@@ -316,3 +316,193 @@ export function ToggleLeftIcon({ size, color, className }: IconProps) {
     </svg>
   );
 }
+
+// ─── Added icons (copied from Lucide, ISC licence — same 24px / 2px-stroke style) ───
+
+export function CarIcon({ size, color, className }: IconProps) {
+  return (
+    <svg {...s(size, color)} className={className}>
+      <path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2" />
+      <circle cx="7" cy="17" r="2" />
+      <path d="M9 17h6" />
+      <circle cx="17" cy="17" r="2" />
+    </svg>
+  );
+}
+
+export function MotorbikeIcon({ size, color, className }: IconProps) {
+  return (
+    <svg {...s(size, color)} className={className}>
+      <path d="m18 14-1-3" />
+      <path d="m3 9 6 2a2 2 0 0 1 2-2h2a2 2 0 0 1 1.99 1.81" />
+      <path d="M8 17h3a1 1 0 0 0 1-1 6 6 0 0 1 6-6 1 1 0 0 0 1-1v-.75A5 5 0 0 0 17 5" />
+      <circle cx="19" cy="17" r="3" />
+      <circle cx="5" cy="17" r="3" />
+    </svg>
+  );
+}
+
+export function BikeIcon({ size, color, className }: IconProps) {
+  return (
+    <svg {...s(size, color)} className={className}>
+      <path d="M12 17.5v-2.672a2 2 0 0 0-.586-1.414l-2.006-2.006a.5.5 0 0 1 .053-.754l3.116-2.337a.5.5 0 0 1 .716.123l1.113 1.67a2 2 0 0 0 1.664.89H17" />
+      <circle cx="16" cy="5" r="1" fill="currentColor" />
+      <circle cx="18.5" cy="17.5" r="3.5" />
+      <circle cx="5.5" cy="17.5" r="3.5" />
+    </svg>
+  );
+}
+
+export function VanIcon({ size, color, className }: IconProps) {
+  return (
+    <svg {...s(size, color)} className={className}>
+      <path d="M13 6v5a1 1 0 0 0 1 1h6.102a1 1 0 0 1 .712.298l.898.91a1 1 0 0 1 .288.702V17a1 1 0 0 1-1 1h-3" />
+      <path d="M5 18H3a1 1 0 0 1-1-1V8a2 2 0 0 1 2-2h12c1.1 0 2.1.8 2.4 1.8l1.176 4.2" />
+      <path d="M9 18h5" />
+      <circle cx="16" cy="18" r="2" />
+      <circle cx="7" cy="18" r="2" />
+    </svg>
+  );
+}
+
+export function RouteIcon({ size, color, className }: IconProps) {
+  return (
+    <svg {...s(size, color)} className={className}>
+      <path d="M9 5h8.5a1 1 0 0 1 0 7h-11a1 1 0 0 0 0 7H15" />
+      <circle cx="18" cy="19" r="3" />
+      <circle cx="6" cy="5" r="3" />
+    </svg>
+  );
+}
+
+export function LockIcon({ size, color, className }: IconProps) {
+  return (
+    <svg {...s(size, color)} className={className}>
+      <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+      <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+    </svg>
+  );
+}
+
+export function SmartphoneIcon({ size, color, className }: IconProps) {
+  return (
+    <svg {...s(size, color)} className={className}>
+      <rect x="6" y="2" width="12" height="20" rx="2" ry="2" />
+      <path d="M12 18h.01" />
+    </svg>
+  );
+}
+
+export function DownloadIcon({ size, color, className }: IconProps) {
+  return (
+    <svg {...s(size, color)} className={className}>
+      <path d="M12 15V3" />
+      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+      <path d="m7 10 5 5 5-5" />
+    </svg>
+  );
+}
+
+export function PaperclipIcon({ size, color, className }: IconProps) {
+  return (
+    <svg {...s(size, color)} className={className}>
+      <path d="m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551" />
+    </svg>
+  );
+}
+
+export function FileTextIcon({ size, color, className }: IconProps) {
+  return (
+    <svg {...s(size, color)} className={className}>
+      <path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" />
+      <path d="M14 2v5a1 1 0 0 0 1 1h5" />
+      <path d="M10 9H8" />
+      <path d="M16 13H8" />
+      <path d="M16 17H8" />
+    </svg>
+  );
+}
+
+export function LandmarkIcon({ size, color, className }: IconProps) {
+  return (
+    <svg {...s(size, color)} className={className}>
+      <path d="M10 18v-7" />
+      <path d="M11.119 2.205a2 2 0 0 1 1.762 0l7.84 3.846A.5.5 0 0 1 20.5 7h-17a.5.5 0 0 1-.22-.949z" />
+      <path d="M14 18v-7" />
+      <path d="M18 18v-7" />
+      <path d="M3 22h18" />
+      <path d="M6 18v-7" />
+    </svg>
+  );
+}
+
+export function InboxIcon({ size, color, className }: IconProps) {
+  return (
+    <svg {...s(size, color)} className={className}>
+      <polyline points="22 12 16 12 14 15 10 15 8 12 2 12" />
+      <path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11" />
+    </svg>
+  );
+}
+
+export function NavigationIcon({ size, color, className }: IconProps) {
+  return (
+    <svg {...s(size, color)} className={className}>
+      <path d="M10.03 15.76a3 3 0 0 0-1.8-1.8l-5.71-2.08a1 1 0 0 1 .1-1.8l17-7a1 1 0 0 1 1.3 1.3l-7 17a1 1 0 0 1-1.86-.04z" />
+    </svg>
+  );
+}
+
+export function ClipboardListIcon({ size, color, className }: IconProps) {
+  return (
+    <svg {...s(size, color)} className={className}>
+      <rect width="8" height="4" x="8" y="2" rx="1" ry="1" />
+      <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
+      <path d="M12 11h4" />
+      <path d="M12 16h4" />
+      <path d="M8 11h.01" />
+      <path d="M8 16h.01" />
+    </svg>
+  );
+}
+
+export function LocateFixedIcon({ size, color, className }: IconProps) {
+  return (
+    <svg {...s(size, color)} className={className}>
+      <line x1="2" x2="5" y1="12" y2="12" />
+      <line x1="19" x2="22" y1="12" y2="12" />
+      <line x1="12" x2="12" y1="2" y2="5" />
+      <line x1="12" x2="12" y1="19" y2="22" />
+      <circle cx="12" cy="12" r="7" />
+      <circle cx="12" cy="12" r="3" />
+    </svg>
+  );
+}
+
+export function BoxIcon({ size, color, className }: IconProps) {
+  return (
+    <svg {...s(size, color)} className={className}>
+      <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" />
+      <path d="m3.3 7 8.7 5 8.7-5" />
+      <path d="M12 22V12" />
+    </svg>
+  );
+}
+
+export function ShieldCheckIcon({ size, color, className }: IconProps) {
+  return (
+    <svg {...s(size, color)} className={className}>
+      <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />
+      <path d="m9 12 2 2 4-4" />
+    </svg>
+  );
+}
+
+export function BadgeCheckIcon({ size, color, className }: IconProps) {
+  return (
+    <svg {...s(size, color)} className={className}>
+      <path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76" />
+      <path d="m16 9-5.5 5.5L8 12" />
+    </svg>
+  );
+}

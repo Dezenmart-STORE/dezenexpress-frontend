@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { DownloadIcon } from "@/components/Icons";
 
 // Chrome/Edge/Samsung Internet fire this when the app can be installed.
 interface BeforeInstallPromptEvent extends Event {
@@ -67,7 +68,7 @@ export default function InstallPrompt() {
             setDeferred(null);
           }}
         >
-          <span aria-hidden="true">📲</span> Install the app
+          <DownloadIcon size={14} color="currentColor" /> Install the app
         </button>
       </div>
     );
@@ -77,7 +78,8 @@ export default function InstallPrompt() {
     return (
       <div className="mt-8 flex flex-col items-center gap-2">
         <button className={btn} onClick={() => setShowHelp((v) => !v)}>
-          <span aria-hidden="true">📲</span> Add to your home screen
+          <DownloadIcon size={14} color="currentColor" /> Add to your home
+          screen
         </button>
         {showHelp && (
           <p className="max-w-xs text-center text-[12px] leading-relaxed text-white/60">

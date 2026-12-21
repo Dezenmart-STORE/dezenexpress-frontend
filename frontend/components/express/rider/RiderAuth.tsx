@@ -5,17 +5,18 @@ import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { riderAuthApi, saveRiderToken } from "@/lib/express/api";
 import { CheckCircleIcon, AlertTriangleIcon } from "@/components/Icons";
+import VehicleIcon from "../shared/VehicleIcon";
 
 type AuthMode = "login" | "otp";
 type RegisterStep = 1 | 2;
 
 // The API accepts exactly these vehicle types.
 const RIDER_VEHICLES = [
-  { value: "bike", label: "Motorbike", icon: "🏍" },
-  { value: "bicycle", label: "Bicycle", icon: "🚲" },
-  { value: "car", label: "Car", icon: "🚗" },
-  { value: "van", label: "Van", icon: "🚐" },
-  { value: "truck", label: "Truck", icon: "🚛" },
+  { value: "bike", label: "Motorbike" },
+  { value: "bicycle", label: "Bicycle" },
+  { value: "car", label: "Car" },
+  { value: "van", label: "Van" },
+  { value: "truck", label: "Truck" },
 ];
 
 function Label({ text, required }: { text: string; required?: boolean }) {
@@ -468,7 +469,11 @@ export default function RiderAuth() {
                         className={`flex flex-col items-center gap-1.5 py-3 rounded-xl border text-center cursor-pointer transition-all
                           ${vehicleType === v.value ? "bg-[#ff2d2d]/10 border-[#ff2d2d]/40" : "bg-[#111] border-[#2a2a2a] hover:border-[#333]"}`}
                       >
-                        <span className="text-2xl">{v.icon}</span>
+                        <VehicleIcon
+                          type={v.value}
+                          size={26}
+                          color={vehicleType === v.value ? "#ff2d2d" : "#888"}
+                        />
                         <p
                           className={`text-[11px] font-medium ${vehicleType === v.value ? "text-[#ff2d2d]" : "text-[#555]"}`}
                         >

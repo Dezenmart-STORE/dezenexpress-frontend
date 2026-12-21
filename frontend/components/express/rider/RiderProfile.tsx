@@ -10,7 +10,9 @@ import {
   LogOutIcon,
   AlertTriangleIcon,
   RefreshIcon,
+  StarIcon,
 } from "@/components/Icons";
+import VehicleIcon from "../shared/VehicleIcon";
 
 export default function RiderProfile() {
   const router = useRouter();
@@ -284,7 +286,12 @@ export default function RiderProfile() {
               <div className="flex items-center gap-3 mt-1.5 flex-wrap">
                 {profile?.rating != null && (
                   <span className="text-[11px] text-amber-400">
-                    ⭐ {profile.rating} rating
+                    <StarIcon
+                      size={13}
+                      color="#f59e0b"
+                      className="mr-1 inline -mt-0.5"
+                    />
+                    {profile.rating} rating
                   </span>
                 )}
                 {profile?.totalTrips != null && (
@@ -371,7 +378,11 @@ export default function RiderProfile() {
                     className={`flex flex-col items-center gap-1 py-3 rounded-xl border transition-all cursor-pointer hover:border-[#333]
                       ${form.vehicleType === v.value ? "bg-[#ff2d2d]/10 border-[#ff2d2d]/40" : "bg-[#111] border-[#2a2a2a]"}`}
                   >
-                    <span className="text-xl">{v.icon}</span>
+                    <VehicleIcon
+                      type={v.value}
+                      size={22}
+                      color={form.vehicleType === v.value ? "#ff2d2d" : "#888"}
+                    />
                     <p
                       className={`text-[11px] font-medium ${form.vehicleType === v.value ? "text-[#ff2d2d]" : "text-[#555]"}`}
                     >

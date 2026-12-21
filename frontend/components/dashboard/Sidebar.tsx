@@ -18,13 +18,13 @@ import {
   BellIcon,
   UserIcon,
   LogOutIcon,
-  TruckIcon,
-  MapPinIcon,
+  CarIcon,
+  ClipboardListIcon,
 } from "@/components/Icons";
 
 const mainNav = [
   { label: "Dashboard", href: "/dashboard", Icon: GridIcon },
-  { label: "Orders", href: "/orderpage", Icon: PackageIcon },
+  { label: "Orders", href: "/orderpage", Icon: ClipboardListIcon },
   { label: "Pricing", href: "/pricing", Icon: DollarIcon },
   { label: "Admin", href: "/admin", Icon: ShieldIcon },
   { label: "Chats", href: "/chats", Icon: MessageIcon },
@@ -36,12 +36,12 @@ const expressNav = [
   {
     label: "Order a Ride",
     href: "/express/customer/book-ride",
-    Icon: TruckIcon,
+    Icon: CarIcon,
   },
   {
     label: "Pick Up & Delivery",
     href: "/express/customer/book-delivery",
-    Icon: MapPinIcon,
+    Icon: PackageIcon,
   },
 ];
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { AvailableRider } from "@/lib/express/api";
-import { VEHICLE_TYPES } from "@/lib/express/types";
+import VehicleIcon from "./VehicleIcon";
 import { StarIcon, PackageIcon } from "@/components/Icons";
 
 interface Props {
@@ -17,7 +17,6 @@ export default function RiderCard({
   onSelect,
   showActions = true,
 }: Props) {
-  const vehicle = VEHICLE_TYPES.find((v) => v.value === rider.vehicleType);
   const initials = rider.name
     .split(" ")
     .map((w) => w[0])
@@ -43,9 +42,13 @@ export default function RiderCard({
             <p className="text-[14px] font-semibold text-[#e0e0e0] truncate">
               {rider.name}
             </p>
-            {vehicle?.icon && (
-              <span className="text-[13px]">{vehicle.icon}</span>
-            )}
+            <span className="text-[#888]">
+              <VehicleIcon
+                type={rider.vehicleType}
+                size={14}
+                color="currentColor"
+              />
+            </span>
           </div>
           <div className="flex items-center gap-3 text-[11px] text-[#555]">
             {rider.rating != null && (
