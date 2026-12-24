@@ -125,7 +125,7 @@ function OrderStatusNote({ order }: { order: Order }) {
     return (
       <div className="flex items-center gap-2 px-3 py-2 bg-green-500/10 border border-green-500/20 rounded-xl text-[12px] text-green-400">
         <CheckCircleIcon size={13} color="currentColor" />
-        Delivered — funds released to your wallet
+        Delivered — awaiting buyer confirmation{" "}
       </div>
     );
   if (order.logisticsStatus === "rejected")
@@ -816,18 +816,23 @@ export default function OrdersPage() {
       } else if (action === "rejected") {
         setRejectOrder(order);
       } else if (action === "deliver") {
-        await ordersApi.deliver(order._id);
+        const response = await ordersApi.deliver(order._id);
+        const deliveredOrder = response.data.order;
+
         setOrders((prev) =>
           prev.map((o) =>
             o._id === order._id
               ? {
                   ...o,
-                  status: "delivered" as any,
-                  logisticsStatus: "delivered" as LogisticsStatus,
+                  ...deliveredOrder,
+                  status: deliveredOrder.status ?? "delivered",
+                  logisticsStatus:
+                    deliveredOrder.logisticsStatus ?? "delivered",
                 }
               : o,
           ),
         );
+
         showSuccess("Order marked as delivered");
       } else if (action === "dispute") {
         setDisputeOrder(order);

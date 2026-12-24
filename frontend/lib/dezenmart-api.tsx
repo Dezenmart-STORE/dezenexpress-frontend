@@ -206,12 +206,15 @@ export const ordersApi = {
       body: JSON.stringify(params ?? {}),
     }),
 
-  // ✅ Mark order as delivered — PUT /orders/:id { status: "delivered" }
+  // Mark a shipped order as delivered
   deliver: (orderId: string) =>
-    request<{ status: string; data: { order: Partial<Order> } }>(
-      `/orders/${orderId}`,
-      { method: "PUT", body: JSON.stringify({ status: "delivered" }) },
-    ),
+    request<{
+      status: string;
+      message: string;
+      data: { order: Partial<Order> };
+    }>(`/orders/logistics/me/${orderId}/deliver`, {
+      method: "PATCH",
+    }),
 
   // General update (fallback)
   update: (id: string, body: object) =>
